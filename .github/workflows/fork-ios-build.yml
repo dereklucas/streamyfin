@@ -66,6 +66,25 @@ jobs:
 
       # The production profile's custom steps (.eas/build/ios-production.yml)
       # run here as they do on EAS; the runtime version comes from the env.
+      # Lets eas-cli sign in to Apple with the App Store Connect key stored on
+      # EAS, which also needs the team ID: signed in, it checks the stored
+      # provisioning profile with Apple and makes a new one when it is wrong.
+      # Signed out it uses whatever is stored, and EAS keeps one App Store
+      # profile per bundle identifier whatever the platform: a tvOS build
+      # (build/tvos) stored a tvOS profile, and the next iOS build signed with
+      # it and failed. The team is the app's, from its EAS credentials.
+      - name: Apple team
+        run: |
+          PROJECT_ID=$(jq -r .expo.extra.eas.projectId app.json)
+          QUERY='query($id: String!) { app { byId(appId: $id) { iosAppCredentials { appleTeam { appleTeamIdentifier } } } } }'
+          TEAM=$(jq -n --arg q "$QUERY" --arg id "$PROJECT_ID" '{query: $q, variables: {id: $id}}' \
+            | curl -sS https://api.expo.dev/graphql \
+                -H "Authorization: Bearer $EXPO_TOKEN" -H "Content-Type: application/json" -d @- \
+            | jq -r '[.data.app.byId.iosAppCredentials[]?.appleTeam.appleTeamIdentifier // empty][0] // empty')
+          if [ -z "$TEAM" ]; then echo "No Apple team in the app's EAS credentials" >&2; exit 1; fi
+          echo "Apple team: $TEAM"
+          echo "EXPO_APPLE_TEAM_ID=$TEAM" >> "$GITHUB_ENV"
+
       - name: Build
         run: |
           mkdir -p "$EAS_LOCAL_BUILD_ARTIFACTS_DIR"

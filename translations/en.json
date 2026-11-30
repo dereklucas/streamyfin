@@ -742,6 +742,8 @@
   "common": {
     "no_results": "No results",
     "no_trailer_available": "No trailer available",
+    "trailer_needs_youtube_title": "Install YouTube to watch",
+    "trailer_needs_youtube_message": "This trailer is on YouTube. Install the YouTube app to watch it here.",
     "video": "Video",
     "audio": "Audio",
     "subtitle": "Subtitle",

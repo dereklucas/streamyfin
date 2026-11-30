@@ -1,14 +1,7 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
-import { useCallback, useMemo } from "react";
-import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  Linking,
-  TouchableOpacity,
-  View,
-  type ViewProps,
-} from "react-native";
+import { TouchableOpacity, View, type ViewProps } from "react-native";
 import { HeaderIcon } from "@/components/common/HeaderIcon";
+import { useTrailer } from "@/hooks/useTrailer";
 import type { MovieDetails, TvDetails } from "@/utils/seerr/types";
 
 interface Props extends ViewProps {
@@ -16,36 +9,12 @@ interface Props extends ViewProps {
 }
 
 export const ItemActions = ({ item, ...props }: Props) => {
-  const { t } = useTranslation();
-  const trailerLink = useMemo(() => {
-    if ("RemoteTrailers" in item && item.RemoteTrailers?.[0]?.Url) {
-      return item.RemoteTrailers[0].Url;
-    }
-
-    if ("relatedVideos" in item) {
-      return item.relatedVideos?.find((v) => v.type === "Trailer")?.url;
-    }
-
-    return undefined;
-  }, [item]);
-
-  const openTrailer = useCallback(async () => {
-    if (!trailerLink) {
-      Alert.alert(t("common.no_trailer_available"));
-      return;
-    }
-
-    try {
-      await Linking.openURL(trailerLink);
-    } catch (err) {
-      console.error("Failed to open trailer link:", err);
-    }
-  }, [trailerLink, t]);
+  const { hasTrailer, playTrailer } = useTrailer(item);
 
   return (
     <View className='' {...props}>
-      {trailerLink && (
-        <TouchableOpacity onPress={openTrailer}>
+      {hasTrailer && (
+        <TouchableOpacity onPress={() => void playTrailer()}>
           <HeaderIcon name='trailer' />
         </TouchableOpacity>
       )}

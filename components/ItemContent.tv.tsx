@@ -49,6 +49,7 @@ import {
   TVRefreshButton,
   TVSeriesNavigation,
   TVTechnicalDetails,
+  TVTrailerButton,
 } from "@/components/tv";
 import { useTVCast } from "@/components/tv/useTVCast";
 import type { Track } from "@/components/video-player/controls/types";
@@ -855,6 +856,7 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
                   disabled={isVersionPending}
                 />
                 <TVRefreshButton itemId={item.Id} />
+                {item.Type !== "Program" && <TVTrailerButton item={item} />}
                 {!isOffline && item.Type !== "Program" && (
                   <TVSyncPlayButton items={[item]} title={item.Name} />
                 )}

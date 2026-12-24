@@ -105,7 +105,8 @@ def walk(d, pages, only=None):
         for y in scrolls:
             if y: do("scroll", y=y)
             d.shot(f"{name}-{y}", 2.5)
-        (OUT / f"{d.p}-{name}.json").write_text(json.dumps(do("boxes")))
+            if y == 0 and len(scrolls) > 1: print("layout", f"{d.p}-{name}-top", json.dumps(do("boxes"), ensure_ascii=False, separators=(",", ":")), flush=True)
+        print("layout", f"{d.p}-{name}", json.dumps(do("boxes"), ensure_ascii=False, separators=(",", ":")), flush=True)
         if name not in ("home",) and pages is PAGES: do("back"); time.sleep(1)
 
 def player(d):

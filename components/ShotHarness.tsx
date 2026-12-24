@@ -5,7 +5,7 @@
 import { router } from "expo-router";
 import { useAtomValue } from "jotai";
 import { useEffect, useRef } from "react";
-import { Dimensions, Platform, View } from "react-native";
+import { Dimensions, Platform, StyleSheet, View } from "react-native";
 import * as ScreenOrientation from "@/packages/expo-screen-orientation";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import { useSettings } from "@/utils/atoms/settings";
@@ -134,16 +134,26 @@ export function ShotHarness() {
           return found.length;
         }
         case "boxes": {
-          // Every text on screen with its box, to check sizes without eyes.
+          // Every text and picture on screen with its box, so that sizes,
+          // margins and overflow can be checked as numbers.
           const out: any[] = [];
+          const win = currentWindow();
           for (const f of hosts()) {
-            if (f.type !== "RCTText") continue;
+            const isText = f.type === "RCTText";
+            const isImage = typeof f.type === "string" && /image/i.test(f.type);
+            if (!isText && !isImage) continue;
             const pub = f.stateNode?.canonical?.publicInstance;
             if (!pub) continue;
             const b = await measure(pub);
-            const win = currentWindow();
-            if (b[1] < 0 || b[1] > win.height || b[2] === 0) continue;
-            out.push([text(f).slice(0, 60), ...b.map((v) => Math.round(v))]);
+            if (b[1] + b[3] < 0 || b[1] > win.height || b[2] === 0) continue;
+            if (b[0] > win.width || b[0] + b[2] < 0) continue;
+            const style: any = StyleSheet.flatten(f.memoizedProps?.style);
+            out.push([
+              isText ? text(f).slice(0, 48) : "[image]",
+              ...b.map((v) => Math.round(v)),
+              isText ? Math.round(style?.fontSize ?? 14) : 0,
+              f.memoizedProps?.numberOfLines ?? 0,
+            ]);
           }
           return out;
         }

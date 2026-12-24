@@ -19,7 +19,7 @@
     "quick_connect": "Quick Connect",
     "login_with_browser": "Log in with SSO / Passkey",
     "browser_not_finished": "Not signed in yet? Continue in the browser",
-    "quick_connect_instructions": "Enter this code on a signed-in device. You'll be logged in automatically.",
+    "quick_connect_instructions": "Scan the QR code with a phone where you're signed in, or enter the code there. You'll be signed in automatically.",
     "tap_code_to_copy": "Tap the code to copy it",
     "code_copied": "Code copied",
     "failed_to_initiate_quick_connect": "Failed to initiate Quick Connect",
@@ -245,18 +245,9 @@
         "app_version": "App version"
       },
       "quick_connect": {
-        "quick_connect_title": "Quick Connect",
-        "authorize_button": "Authorize Quick Connect",
-        "enter_the_quick_connect_code": "Enter the Quick Connect code...",
-        "success": "Success",
-        "quick_connect_authorized": "Quick Connect authorized",
         "quick_connect_authorized_for": "Quick Connect authorized for {{username}}",
         "user": "User",
-        "selected_user_unavailable": "The selected user is no longer available",
-        "invalid_code": "Invalid code",
-        "disabled": "Quick Connect is turned off on this server. An administrator can turn it on in the server's dashboard.",
-        "authorize": "Authorize",
-        "paste_code": "Paste code"
+        "selected_user_unavailable": "The selected user is no longer available"
       },
       "media_controls": {
         "media_controls_title": "Media controls",
@@ -1634,6 +1625,7 @@
   "companion_login": {
     "title": "Pair with TV",
     "align_qr": "Align the QR code within the frame",
+    "or_type_code": "Or type the code it shows",
     "enter_code_manually": "Enter code manually",
     "pairing_code_label": "Pairing code",
     "authorize_button": "Authorize",
@@ -1655,8 +1647,8 @@
     "open_settings": "Open Settings"
   },
   "pairing": {
-    "pair_with_phone": "Pair with phone",
-    "pair_with_phone_title": "Log in on TV",
+    "sign_in_another_device_title": "Sign in another device",
+    "sign_in_another_device": "Scan or type its code",
     "scan_quick_connect": "Scan the QR code with the Cosmo app or your phone's camera.",
     "code_expired": "This code has expired.",
     "get_new_code": "Get a new code",

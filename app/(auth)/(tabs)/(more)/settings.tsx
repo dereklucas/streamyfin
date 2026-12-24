@@ -9,7 +9,6 @@ import { Text } from "@/components/common/Text";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import { AppLanguageSelector } from "@/components/settings/AppLanguageSelector";
-import { QuickConnect } from "@/components/settings/QuickConnect";
 import { StorageSettings } from "@/components/settings/StorageSettings";
 import { UserInfo } from "@/components/settings/UserInfo";
 import { NOTIFICATIONS_SETTINGS_ROUTE } from "@/constants/Notifications";
@@ -68,7 +67,19 @@ function SettingsMobile() {
           <UserInfo />
         </View>
 
-        <QuickConnect className='mb-4' />
+        {/* One entry signs in a TV, an iPad or a browser: scan its QR code or
+            type its code. An administrator picks whose device it is there. */}
+        <View className='mb-4'>
+          <ListGroup title={t("pairing.sign_in_another_device_title")}>
+            <ListItem
+              onPress={() =>
+                router.push("/(auth)/(tabs)/(more)/companion-login")
+              }
+              title={t("pairing.sign_in_another_device")}
+              textColor='blue'
+            />
+          </ListGroup>
+        </View>
 
         {syncPlayAvailable && (
           <View className='mb-4'>
@@ -89,20 +100,6 @@ function SettingsMobile() {
             </ListGroup>
           </View>
         )}
-
-        {/* On every phone: Quick Connect needs no local network access.
-            Covered by components/companion/companionLoginEntry.test.tsx. */}
-        <View className='mb-4'>
-          <ListGroup title={t("pairing.pair_with_phone_title")}>
-            <ListItem
-              onPress={() =>
-                router.push("/(auth)/(tabs)/(more)/companion-login")
-              }
-              title={t("pairing.pair_with_phone")}
-              textColor='blue'
-            />
-          </ListGroup>
-        </View>
 
         <View className='mb-4'>
           <AppLanguageSelector />

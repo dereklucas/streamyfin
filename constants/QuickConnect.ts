@@ -21,3 +21,6 @@ export const QUICK_CONNECT_BROWSER_REOPEN_DELAY_MS = 1500;
  * request that never settles would stop it for good.
  */
 export const QUICK_CONNECT_REQUEST_TIMEOUT_MS = 15 * 1000;
+
+/** How many digits a Jellyfin Quick Connect code has. */
+export const QUICK_CONNECT_CODE_LENGTH = 6;

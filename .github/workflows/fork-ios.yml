@@ -160,7 +160,9 @@ jobs:
 
   # On macos-26, whose runners are scarce: an attempt no runner takes within
   # ~15 min is cancelled unstarted (the run itself is not), and the next one
-  # tries again. A run cancelled by a newer push stops here (cancelled()).
+  # tries again. Its caller sees that as a failure, not as "cancelled", so what
+  # tells the two apart is whether a runner ever started the job. A run
+  # cancelled by a newer push stops here (cancelled()).
   build:
     name: Build
     needs: decide
@@ -173,7 +175,7 @@ jobs:
   build-retry:
     name: Build (retry)
     needs: [decide, build]
-    if: ${{ !cancelled() && needs.build.result == 'cancelled' }}
+    if: ${{ !cancelled() && needs.build.result != 'success' && needs.build.result != 'skipped' && needs.build.outputs.started != 'true' }}
     uses: ./.github/workflows/fork-ios-build.yml
     with:
       fingerprint: ${{ needs.decide.outputs.fingerprint }}
@@ -182,7 +184,7 @@ jobs:
   build-retry-2:
     name: Build (second retry)
     needs: [decide, build-retry]
-    if: ${{ !cancelled() && needs.build-retry.result == 'cancelled' }}
+    if: ${{ !cancelled() && needs.build-retry.result != 'success' && needs.build-retry.result != 'skipped' && needs.build-retry.outputs.started != 'true' }}
     uses: ./.github/workflows/fork-ios-build.yml
     with:
       fingerprint: ${{ needs.decide.outputs.fingerprint }}

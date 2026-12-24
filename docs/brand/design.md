@@ -29,14 +29,16 @@ Cosmo is the accompanist: the film or show is the star, the app plays along.
     to download and no platform library to differ.
   - An episode uses its show's colour, so a season stays the same.
   - Artwork without a colour gets marigold.
+- **Captions.** A poster with artwork stands alone: no caption over it, except
+  an episode's. The name and date show under the poster on long press. One
+  without artwork shows its name on a plain tile.
 
 ## Proposed
 
-- **Captions.** A poster with artwork already carries its title, so it has no
-  caption over it, except an episode's. One without artwork shows its name on
-  a plain tile.
 - **Play** is one solid colour with "Play" or "Resume" and the time, and a
   progress line under it. Today the label crosses two tones.
+- **The paths through the app**, see [flows.md](flows.md). They come before any
+  screen is redesigned.
 - **Overview** comes before the technical details.
 
 ## Screens

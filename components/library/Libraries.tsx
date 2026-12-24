@@ -4,13 +4,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { LibraryItemCard } from "@/components/library/LibraryItemCard";
+import { TABLET_LIBRARY_TILE_GAP } from "@/constants/Tablet";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useSettings } from "@/utils/atoms/settings";
+import { isTabletWindow, libraryTileColumns } from "@/utils/tabletLayout";
 
 export const Libraries: React.FC = () => {
   const [api] = useAtom(apiAtom);
@@ -61,6 +63,16 @@ export const Libraries: React.FC = () => {
   }, [data, api, queryClient, user?.Id]);
 
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const isRow = settings?.libraryOptions?.display === "row";
+  // A phone's list of full-width banners, on a tablet, is a list of strips a
+  // thousand points wide: the artwork goes side by side there instead.
+  const isGrid = isTabletWindow(window) && !isRow;
+  const columns = isGrid
+    ? libraryTileColumns(window.width - insets.left - insets.right)
+    : 1;
+  // Each cell brings half the gap on either side.
+  const sidePadding = isGrid ? 17 - TABLET_LIBRARY_TILE_GAP / 2 : 17;
 
   if (isLoading)
     return (
@@ -80,20 +92,29 @@ export const Libraries: React.FC = () => {
 
   return (
     <FlashList
+      key={columns}
+      numColumns={columns}
       extraData={settings}
       contentInsetAdjustmentBehavior='automatic'
       contentContainerStyle={{
         paddingTop: Platform.OS === "android" ? 17 : 0,
-        paddingHorizontal: settings?.libraryOptions?.display === "row" ? 0 : 17,
         paddingBottom: 150,
-        paddingLeft: insets.left + 17,
-        paddingRight: insets.right + 17,
+        paddingLeft: insets.left + sidePadding,
+        paddingRight: insets.right + sidePadding,
       }}
       data={libraries}
-      renderItem={({ item }) => <LibraryItemCard library={item} />}
+      renderItem={({ item }) =>
+        isGrid ? (
+          <View style={{ paddingHorizontal: TABLET_LIBRARY_TILE_GAP / 2 }}>
+            <LibraryItemCard library={item} isTile />
+          </View>
+        ) : (
+          <LibraryItemCard library={item} />
+        )
+      }
       keyExtractor={(item) => item.Id || ""}
       ItemSeparatorComponent={() =>
-        settings?.libraryOptions?.display === "row" ? (
+        isRow ? (
           <View
             style={{
               height: StyleSheet.hairlineWidth,
@@ -101,7 +122,7 @@ export const Libraries: React.FC = () => {
             className='bg-neutral-800 mx-2 my-4'
           />
         ) : (
-          <View className='h-4' />
+          <View style={{ height: isGrid ? TABLET_LIBRARY_TILE_GAP : 16 }} />
         )
       }
     />

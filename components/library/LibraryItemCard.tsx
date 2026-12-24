@@ -19,6 +19,8 @@ import { TouchableItemRouter } from "../common/TouchableItemRouter";
 
 interface Props extends TouchableOpacityProps {
   library: BaseItemDto;
+  /** In a tablet's grid: the artwork whole, with the name under it. */
+  isTile?: boolean;
 }
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -38,7 +40,11 @@ const icons: Record<CollectionType, IconName> = {
   trailers: "videocam",
   unknown: "help-circle",
 } as const;
-export const LibraryItemCard: React.FC<Props> = ({ library, ...props }) => {
+export const LibraryItemCard: React.FC<Props> = ({
+  library,
+  isTile = false,
+  ...props
+}) => {
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
   const { settings } = useSettings();
@@ -137,6 +143,34 @@ export const LibraryItemCard: React.FC<Props> = ({ library, ...props }) => {
             </Text>
           )}
         </View>
+      </TouchableItemRouter>
+    );
+  }
+
+  if (isTile && settings?.libraryOptions?.imageStyle === "cover") {
+    return (
+      <TouchableItemRouter item={library} className='w-full'>
+        <View
+          className='w-full aspect-video rounded-xl overflow-hidden bg-neutral-900'
+          style={{ borderCurve: "continuous" }}
+        >
+          <Image
+            source={{ uri: url }}
+            style={{ width: "100%", height: "100%" }}
+            contentFit='cover'
+            cachePolicy={"memory-disk"}
+          />
+        </View>
+        {settings?.libraryOptions?.showTitles && (
+          <Text className='font-bold text-lg mt-2' numberOfLines={1}>
+            {library.Name}
+          </Text>
+        )}
+        {settings?.libraryOptions?.showStats && (
+          <Text className='text-sm text-neutral-400' numberOfLines={1}>
+            {itemsCount} {itemTypeName}
+          </Text>
+        )}
       </TouchableItemRouter>
     );
   }

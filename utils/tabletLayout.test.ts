@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import {
   detailHeaderHeight,
-  heroCardHeight,
+  heroCardSize,
   isTabletWindow,
   libraryTileColumns,
   readableSideInset,
@@ -51,24 +51,23 @@ describe("detailHeaderHeight", () => {
   });
 });
 
-describe("heroCardHeight", () => {
-  // The native view insets the card by 36 points on each side.
-  const height = (window: { width: number; height: number }, phone = 440) =>
-    heroCardHeight(window, window.width - 72, phone);
+describe("heroCardSize", () => {
+  const size = (window: { width: number; height: number }) =>
+    heroCardSize(window, { width: window.width - 72, height: 380 });
 
-  test("a phone keeps its own height, either way up", () => {
-    expect(height(PHONE_PORTRAIT, 380)).toBe(380);
-    expect(height(PHONE_LANDSCAPE)).toBe(440);
+  test("a phone keeps its own size, either way up", () => {
+    expect(size(PHONE_PORTRAIT)).toEqual({ width: 330, height: 380 });
+    expect(size(PHONE_LANDSCAPE)).toEqual({ width: 802, height: 380 });
   });
 
-  test("a large iPad shows more of the backdrop", () => {
-    expect(height(IPAD_13)).toBe(540);
-    expect(height(landscape(IPAD_13))).toBe(568);
+  test("a large iPad gets the whole backdrop, not the whole width", () => {
+    expect(size(IPAD_13)).toEqual({ width: 800, height: 450 });
+    expect(size(landscape(IPAD_13))).toEqual({ width: 800, height: 450 });
   });
 
-  test("a small one is never shorter than a phone's", () => {
-    expect(height(IPAD_11)).toBe(440);
-    expect(height(landscape(IPAD_11))).toBe(459);
+  test("a small one leaves room under it in landscape", () => {
+    expect(size(IPAD_11)).toEqual({ width: 762, height: 429 });
+    expect(size(landscape(IPAD_11))).toEqual({ width: 667, height: 375 });
   });
 });
 

@@ -50,3 +50,12 @@ export const TABLET_LIBRARY_TILE_MIN_WIDTH = 300;
 
 /** The space between two library tiles on a tablet, in points. */
 export const TABLET_LIBRARY_TILE_GAP = 20;
+
+/**
+ * The widest a card of the home hero gets on a tablet, in points. Across a
+ * whole iPad a card in the backdrop's shape took most of the screen's height.
+ */
+export const TABLET_HERO_MAX_WIDTH = 800;
+
+/** The most of the window's height a card of the home hero takes on a tablet. */
+export const TABLET_HERO_MAX_HEIGHT_RATIO = 0.45;

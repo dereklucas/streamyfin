@@ -35,12 +35,15 @@ import { episodeCode } from "@/utils/episodeLabel";
 import { heroCardMaxFontScale } from "@/utils/heroCardFontScale";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
-import { heroCardHeight } from "@/utils/tabletLayout";
+import { heroCardSize } from "@/utils/tabletLayout";
 import { runtimeTicksToMinutes } from "@/utils/time";
 import { getItemNavigation } from "../common/TouchableItemRouter";
 
 // Space the native view reserves under the cards for the page dots.
 const DOTS_AREA = 24;
+
+// The space the native view leaves on each side of its card (HeroLayout.pageMargin).
+const CARD_MARGIN = 36;
 
 /** Tallest hero card layout height, in points. */
 const HERO_MAX_CARD_HEIGHT = 440;
@@ -51,14 +54,21 @@ const HERO_MAX_CARD_HEIGHT = 440;
  * Split View, and unfolding.
  */
 const heroMetrics = (windowWidth: number, windowHeight: number) => {
-  // Matches the 36pt page margin inside the native view.
-  const cardWidth = Math.max(windowWidth - 72, 1);
-  const cardHeight = heroCardHeight(
+  const fullWidth = Math.max(windowWidth - CARD_MARGIN * 2, 1);
+  const { width: cardWidth, height: cardHeight } = heroCardSize(
     { width: windowWidth, height: windowHeight },
-    cardWidth,
-    Math.round(Math.min(cardWidth * 1.15, HERO_MAX_CARD_HEIGHT)),
+    {
+      width: fullWidth,
+      height: Math.round(Math.min(fullWidth * 1.15, HERO_MAX_CARD_HEIGHT)),
+    },
   );
-  return { cardHeight };
+  return {
+    // The native view insets its card by the margin. Where the view is narrower
+    // than the window the cards beside it still show, since it doesn't clip.
+    viewWidth:
+      cardWidth < fullWidth ? cardWidth + CARD_MARGIN * 2 : ("100%" as const),
+    cardHeight,
+  };
 };
 
 /** Height of the title logo in the native card's info panel, in points. */
@@ -678,7 +688,8 @@ export const HomeHeroCarousel = () => {
         onFilterToggle={handleFilterToggle}
         onMenuAction={onMenuAction}
         style={{
-          width: "100%",
+          width: metrics.viewWidth,
+          alignSelf: "center",
           height: metrics.cardHeight + DOTS_AREA,
           marginTop: 8,
         }}

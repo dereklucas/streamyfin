@@ -12,6 +12,10 @@ on:
     secrets:
       EXPO_TOKEN:
         required: true
+    outputs:
+      started:
+        description: "'true' once a runner took the job, empty when none did"
+        value: ${{ jobs.build.outputs.started }}
 
 env:
   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -25,10 +29,16 @@ jobs:
     # takes within ~15 min is cancelled unstarted, so fork-ios.yml retries.
     runs-on: macos-26
     timeout-minutes: 120
+    outputs:
+      started: ${{ steps.started.outputs.started }}
     env:
       FORK_RUNTIME_VERSION: ${{ inputs.fingerprint }}
       EAS_LOCAL_BUILD_ARTIFACTS_DIR: ${{ github.workspace }}/build-output
     steps:
+      - name: A runner took it
+        id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # tags and history, for the notes

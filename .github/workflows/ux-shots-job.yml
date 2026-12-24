@@ -1,0 +1,82 @@
+# One device's screenshots, called by ux-shots.yml. Only on claude/ux-shots*.
+name: "📸 UX shots, one device"
+on:
+  workflow_call:
+    inputs:
+      kind: { type: string, required: true }
+      tv: { type: string, required: true }
+      sdk: { type: string, required: true }
+      platform: { type: string, required: true }
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      EXPO_TV: ${{ inputs.tv }}
+      NODE_ENV: production
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+      SHOTS_DIR: /tmp/shots
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with: { xcode-version: latest-stable }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.4" }
+      - run: NODE_ENV=development bun install --frozen-lockfile
+      - name: Cached native app
+        id: app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/app
+          key: app-${{ inputs.kind }}-${{ hashFiles('bun.lock', 'app.json', 'app.config.ts', 'modules/**', 'plugins/**', 'targets/**', 'patches/**') }}
+      - name: Runtime
+        run: |
+          xcodebuild -version; xcrun simctl list runtimes
+          xcrun simctl list runtimes | grep -q "${{ inputs.platform }}" || xcodebuild -downloadPlatform ${{ inputs.platform }}
+      - name: Build
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          bun x expo prebuild --platform ios --clean --no-install
+          (cd ios && pod install)
+          WS=$(ls -d ios/*.xcworkspace); SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk ${{ inputs.sdk }} \
+            -destination 'generic/platform=${{ inputs.platform }} Simulator' -derivedDataPath /tmp/dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build \
+            > /tmp/xcodebuild.log 2>&1 || { grep -E "error:|Undefined|ld:" /tmp/xcodebuild.log | head -40; tail -60 /tmp/xcodebuild.log; exit 1; }
+          mkdir -p /tmp/app && cp -R /tmp/dd/Build/Products/Release-${{ inputs.sdk }}/*.app /tmp/app/
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          path: /tmp/app
+          key: ${{ steps.app.outputs.cache-primary-key }}
+      - name: This commit's JavaScript
+        run: |
+          APP=$(ls -d /tmp/app/*.app)
+          bun x expo export:embed --platform ios --dev false --entry-file index.ts --bundle-output "$APP/main.jsbundle" --assets-dest "$APP"
+          codesign --force --sign - --preserve-metadata=entitlements,identifier "$APP"; ls -la "$APP" | head -30
+      - name: Jellyfin
+        run: |
+          sudo mdutil -a -i off || true
+          brew install ffmpeg >/dev/null 2>&1 || true
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install pillow
+          mkdir -p "$SHOTS_DIR" /tmp/jf && curl -fsSL -o /tmp/jf.tar.xz https://repo.jellyfin.org/files/server/macos/stable/v10.11.11/arm64/jellyfin_10.11.11-arm64.tar.xz
+          echo "27c0bcbeac7a698cf0fd034e347f124f69083bc4463816099b52bebead614a47  /tmp/jf.tar.xz" | shasum -a 256 -c
+          tar -xf /tmp/jf.tar.xz -C /tmp/jf
+          /tmp/venv/bin/python scripts/shots/seed.py files
+          codesign --force --deep --sign - /tmp/jf/jellyfin/jellyfin || true
+          nohup /tmp/jf/jellyfin/jellyfin --datadir /tmp/jfdata --ffmpeg "$(command -v ffmpeg)" --webdir /tmp/jf/jellyfin/jellyfin-web > /tmp/jf.log 2>&1 &
+          /tmp/venv/bin/python scripts/shots/seed.py server || { tail -80 /tmp/jf.log; exit 1; }
+      - name: Shots
+        run: |
+          export SHOTS_ONLY="$(cat scripts/shots/only.txt 2>/dev/null || true)"
+          python3 scripts/shots/drive.py "$(ls -d /tmp/app/*.app)" ${{ inputs.kind }}
+      - if: always()
+        run: |
+          mkdir -p shots-out; cp /tmp/jf.log shots-out/ || true
+          cp ~/Library/Logs/DiagnosticReports/*.ips shots-out/ 2>/dev/null || true
+          for f in shots-out/*.png; do sips -Z 1600 -s format jpeg -s formatOptions 80 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"; done || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "shots-${{ inputs.kind }}", path: shots-out, retention-days: 5 }

@@ -1,8 +1,8 @@
 # Screenshot bench, only on claude/ux-shots*: builds the app for the simulators,
 # seeds a throwaway Jellyfin and photographs the screens. No secrets, ships
 # nothing. The pictures are the run's artifacts.
-# GitHub cancels a job it finds no Mac for in 15 minutes, so the compile gets
-# several goes. It is skipped when this native code was compiled before.
+# GitHub cancels a job it finds no Mac for in 15 minutes, so each step gets
+# several goes. The compile is skipped when this native code was compiled before.
 name: "📸 UX shots"
 on:
   push:
@@ -55,6 +55,22 @@ jobs:
     if: ${{ !cancelled() && (needs.compiled.outputs.ipad == 'true' || needs.ipad1.result == 'success' || needs.ipad2.result == 'success' || needs.ipad3.result == 'success' || needs.ipad4.result == 'success' || needs.ipad5.result == 'success') }}
     uses: ./.github/workflows/ux-shots-job.yml
     with: { kind: ipad, tv: "0", sdk: iphonesimulator, platform: iOS, runner: macos-15, shoot: true }
+  ipad-shots2:
+    needs: ipad-shots
+    if: ${{ !cancelled() && needs.ipad-shots.result != 'success' && needs.ipad-shots.result != 'skipped' && needs.ipad-shots.outputs.started != 'true' }}
+    uses: ./.github/workflows/ux-shots-job.yml
+    with: { kind: ipad, tv: "0", sdk: iphonesimulator, platform: iOS, runner: macos-26, shoot: true }
+  ipad-shots3:
+    needs: ipad-shots2
+    if: ${{ !cancelled() && needs.ipad-shots2.result != 'success' && needs.ipad-shots2.result != 'skipped' && needs.ipad-shots2.outputs.started != 'true' }}
+    uses: ./.github/workflows/ux-shots-job.yml
+    with: { kind: ipad, tv: "0", sdk: iphonesimulator, platform: iOS, runner: macos-15, shoot: true }
+  ipad-shots4:
+    needs: ipad-shots3
+    if: ${{ !cancelled() && needs.ipad-shots3.result != 'success' && needs.ipad-shots3.result != 'skipped' && needs.ipad-shots3.outputs.started != 'true' }}
+    uses: ./.github/workflows/ux-shots-job.yml
+    with: { kind: ipad, tv: "0", sdk: iphonesimulator, platform: iOS, runner: macos-26, shoot: true }
+
   tv1:
     needs: compiled
     if: ${{ needs.compiled.outputs.tv != 'true' }}
@@ -85,3 +101,18 @@ jobs:
     if: ${{ !cancelled() && (needs.compiled.outputs.tv == 'true' || needs.tv1.result == 'success' || needs.tv2.result == 'success' || needs.tv3.result == 'success' || needs.tv4.result == 'success' || needs.tv5.result == 'success') }}
     uses: ./.github/workflows/ux-shots-job.yml
     with: { kind: tv, tv: "1", sdk: appletvsimulator, platform: tvOS, runner: macos-15, shoot: true }
+  tv-shots2:
+    needs: tv-shots
+    if: ${{ !cancelled() && needs.tv-shots.result != 'success' && needs.tv-shots.result != 'skipped' && needs.tv-shots.outputs.started != 'true' }}
+    uses: ./.github/workflows/ux-shots-job.yml
+    with: { kind: tv, tv: "1", sdk: appletvsimulator, platform: tvOS, runner: macos-26, shoot: true }
+  tv-shots3:
+    needs: tv-shots2
+    if: ${{ !cancelled() && needs.tv-shots2.result != 'success' && needs.tv-shots2.result != 'skipped' && needs.tv-shots2.outputs.started != 'true' }}
+    uses: ./.github/workflows/ux-shots-job.yml
+    with: { kind: tv, tv: "1", sdk: appletvsimulator, platform: tvOS, runner: macos-15, shoot: true }
+  tv-shots4:
+    needs: tv-shots3
+    if: ${{ !cancelled() && needs.tv-shots3.result != 'success' && needs.tv-shots3.result != 'skipped' && needs.tv-shots3.outputs.started != 'true' }}
+    uses: ./.github/workflows/ux-shots-job.yml
+    with: { kind: tv, tv: "1", sdk: appletvsimulator, platform: tvOS, runner: macos-26, shoot: true }

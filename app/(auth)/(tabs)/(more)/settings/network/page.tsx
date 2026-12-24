@@ -6,14 +6,14 @@ import { ListItem } from "@/components/list/ListItem";
 import { CustomHeadersSettings } from "@/components/settings/CustomHeadersSettings";
 import { LocalNetworkSettings } from "@/components/settings/LocalNetworkSettings";
 import { useDismissKeyboardOnLeave } from "@/hooks/useDismissKeyboardOnLeave";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { storage } from "@/utils/mmkv";
 
 export default function NetworkSettingsPage() {
   useDismissKeyboardOnLeave();
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const api = useAtomValue(apiAtom);
 
   const remoteUrl = storage.getString("serverUrl");

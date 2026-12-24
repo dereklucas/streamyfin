@@ -14,7 +14,7 @@ import { UserInfo } from "@/components/settings/UserInfo";
 import { NOTIFICATIONS_SETTINGS_ROUTE } from "@/constants/Notifications";
 import useRouter from "@/hooks/useAppRouter";
 import { useMyNotifications } from "@/hooks/useMyNotifications";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
 import { useSettings } from "@/utils/atoms/settings";
@@ -27,7 +27,7 @@ function SettingsMobile() {
   const router = useRouter();
   const { available: syncPlayAvailable } = useSyncPlay();
   const { settings, updateSettings } = useSettings();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const { supported: notificationsSupported, mine: notifications } =
     useMyNotifications();
   const [_user] = useAtom(userAtom);

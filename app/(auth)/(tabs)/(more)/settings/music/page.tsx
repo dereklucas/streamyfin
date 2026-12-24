@@ -15,7 +15,7 @@ import {
 } from "@/constants/Music";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useNetworkAwareQueryClient } from "@/hooks/useNetworkAwareQueryClient";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import {
   clearCache,
   clearPermanentDownloads,
@@ -38,7 +38,7 @@ const NORMALIZATION_LABEL_KEYS = {
 } as const;
 
 export default function MusicSettingsPage() {
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const { settings, updateSettings, pluginSettings } = useSettings();
   const { t } = useTranslation();
   const queryClient = useNetworkAwareQueryClient();

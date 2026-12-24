@@ -1,9 +1,9 @@
 import { Platform, ScrollView, View } from "react-native";
 import { NotificationsSettings } from "@/components/settings/notifications/NotificationsSettings";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 
 export default function NotificationsSettingsPage() {
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
 
   return (
     <ScrollView

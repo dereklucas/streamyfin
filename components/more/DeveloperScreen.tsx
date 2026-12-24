@@ -12,7 +12,7 @@ import { Text } from "@/components/common/Text";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import { DIAGNOSTICS_UPDATE_LOG_MAX_AGE_MS } from "@/constants/DevUpdates";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { readBuildNotes } from "@/utils/devBuildNotes";
 import { buildDiagnosticsReport } from "@/utils/devDiagnostics";
 import {
@@ -61,7 +61,7 @@ const runningDetails = (
  */
 export const DeveloperScreen: React.FC = () => {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const [busy, setBusy] = useState<string | null>(null);
   const following = followedBranch();
   const version = getVersionInfo();

@@ -7,7 +7,7 @@ import { Text } from "@/components/common/Text";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import { PlatformDropdown } from "@/components/PlatformDropdown";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { SegmentSkipMode, useSettings } from "@/utils/atoms/settings";
 
 type SkipSettingKey =
@@ -36,7 +36,7 @@ const SEGMENT_SKIP_OPTIONS = (
 export default function SegmentSkipPage() {
   const { settings, updateSettings, pluginSettings } = useSettings();
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
 
   const options = useMemo(() => SEGMENT_SKIP_OPTIONS(t), [t]);
 

@@ -1,6 +1,8 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
 import { useMemo } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
+import { TABLET_TEXT_MAX_WIDTH } from "@/constants/Tablet";
+import { isTabletWindow } from "@/utils/tabletLayout";
 import { Text } from "../common/Text";
 import { ItemCredits } from "../item/ItemCredits";
 import { Ratings } from "../Ratings";
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export const SeriesHeader = ({ item }: Props) => {
+  const isTablet = isTabletWindow(useWindowDimensions());
   const startYear = useMemo(() => {
     if (item?.StartDate) {
       return new Date(item.StartDate)
@@ -72,7 +75,9 @@ export const SeriesHeader = ({ item }: Props) => {
         <Ratings item={item} className='flex-1 mr-2' />
         <ItemActions item={item} />
       </View>
-      <Text>{item?.Overview}</Text>
+      <Text style={isTablet ? { maxWidth: TABLET_TEXT_MAX_WIDTH } : undefined}>
+        {item?.Overview}
+      </Text>
       <ItemCredits people={item.People} className='mt-4' />
     </View>
   );

@@ -1,0 +1,27 @@
+/**
+ * The window's short side, in layout points, from which a page lays itself out
+ * for a tablet. The short side and not the width: a phone in landscape is wide
+ * and has no height to spare.
+ */
+export const TABLET_MIN_SHORT_SIDE = 600;
+
+/** The shape of a detail page's artwork on a tablet: a backdrop, whole. */
+export const TABLET_HEADER_ASPECT_RATIO = 16 / 9;
+
+/**
+ * The most of the window that artwork takes on a tablet. In landscape a whole
+ * backdrop would leave the title and the Play button under the fold.
+ */
+export const TABLET_HEADER_MAX_HEIGHT_RATIO = 0.55;
+
+/**
+ * The widest a paragraph runs on a tablet, in points. Past about 90 characters
+ * the eye loses the start of the next line.
+ */
+export const TABLET_TEXT_MAX_WIDTH = 720;
+
+/** The widest a detail page's Play row gets on a tablet, in points. */
+export const TABLET_PLAY_ROW_MAX_WIDTH = 420;
+
+/** How much of an overview shows before "Show more" on a tablet. */
+export const TABLET_OVERVIEW_CHARACTER_LIMIT = 600;

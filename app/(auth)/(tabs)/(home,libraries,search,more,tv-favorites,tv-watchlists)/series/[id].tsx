@@ -38,17 +38,22 @@ import { getLogoImageUrlById } from "@/utils/jellyfin/image/getLogoImageUrlById"
 import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
 import { storage } from "@/utils/mmkv";
 import { getSeriesPlaybackTarget } from "@/utils/seriesPlaybackTarget";
+import { detailHeaderHeight } from "@/utils/tabletLayout";
 
 /** The longest the show page's body waits for its sections before showing. */
 const SHOW_PAGE_REVEAL_TIMEOUT_MS = 2500;
 
-// Height of the backdrop header, in layout points.
+// Height of the backdrop header on a phone, in layout points.
 const HEADER_HEIGHT = 400;
 
 const page: React.FC = () => {
   const navigation = useNavigation();
   const { t } = useTranslation();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const headerHeight = detailHeaderHeight(
+    { width: windowWidth, height: windowHeight },
+    HEADER_HEIGHT,
+  );
   const params = useLocalSearchParams();
   const {
     id: seriesId,
@@ -113,9 +118,9 @@ const page: React.FC = () => {
       item,
       quality: 90,
       width: toImagePixels(windowWidth),
-      height: toImagePixels(HEADER_HEIGHT),
+      height: toImagePixels(headerHeight),
     });
-  }, [isOffline, base64Image, api, item, windowWidth]);
+  }, [isOffline, base64Image, api, item, windowWidth, headerHeight]);
 
   const logoUrl = useMemo(() => {
     if (isOffline) {
@@ -225,7 +230,7 @@ const page: React.FC = () => {
   return (
     <OfflineModeProvider isOffline={isOffline}>
       <ParallaxScrollView
-        headerHeight={HEADER_HEIGHT}
+        headerHeight={headerHeight}
         headerImage={
           backdropUrl ? (
             <Image

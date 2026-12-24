@@ -13,6 +13,10 @@ import { scaleSize } from "@/utils/scaleSize";
  * Consistent text sizes for TV interface components.
  * Base values are designed for 1920x1080 and scaled to the actual viewport via
  * scaleSize(), then further adjusted by the user's tvTypographyScale setting.
+ *
+ * The Default setting multiplies them by 0.7. There the smallest text comes to
+ * 23 points, the smallest style tvOS itself has, and a heading stands above
+ * the body text it heads.
  */
 
 // =============================================================================
@@ -24,16 +28,16 @@ export const TVTypography = {
   display: 70,
 
   /** Episode series name, major headings */
-  title: 42,
+  title: 54,
 
   /** Section headers (Cast, Technical Details, From this Series) */
-  heading: 32,
+  heading: 44,
 
   /** Overview, actor names, card titles, metadata */
   body: 40,
 
   /** Secondary text, labels, subtitles */
-  callout: 26,
+  callout: 33,
 };
 
 export type TVTypographyKey = keyof typeof TVTypography;

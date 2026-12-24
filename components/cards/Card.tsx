@@ -1,14 +1,16 @@
 import { LinearGradient } from "expo-linear-gradient";
 import isEqual from "lodash/isEqual";
 import { memo, useCallback } from "react";
-import { TouchableOpacity, View } from "react-native";
+import { TouchableOpacity, useWindowDimensions, View } from "react-native";
 import {
   NativeContextMenu,
   type NativeContextMenuAction,
 } from "@/components/common/NativeContextMenu";
 import { Text } from "@/components/common/Text";
 import { Colors } from "@/constants/Colors";
+import { TABLET_CARD_TEXT_SCALE } from "@/constants/Tablet";
 import { CONTEXT_MENU_LONG_PRESS_GUARD_MS } from "@/constants/Values";
+import { isTabletWindow } from "@/utils/tabletLayout";
 import { CardArtwork } from "./CardArtwork";
 import {
   CARD_LAYOUTS,
@@ -58,6 +60,11 @@ const CardComponent: React.FC<CardProps> = ({
   const height = cardWidth / (card.aspectRatio ?? layout.aspectRatio);
   const progress = Math.min(Math.max(card.progress ?? 0, 0), 1);
   const isOver = textPlacement === "over";
+  // Text under the artwork keeps its size: the row reserved its height for it.
+  const isTablet = isTabletWindow(useWindowDimensions());
+  const textScale = isTablet && isOver ? TABLET_CARD_TEXT_SCALE : 1;
+  const titleSize = 13 * textScale;
+  const lineSize = 11 * textScale;
 
   const handlePress = useCallback(() => {
     onPress(card.id);
@@ -145,14 +152,17 @@ const CardComponent: React.FC<CardProps> = ({
               >
                 <Text
                   numberOfLines={1}
-                  style={{ fontSize: 13, fontWeight: "600" }}
+                  style={{ fontSize: titleSize, fontWeight: "600" }}
                 >
                   {card.title}
                 </Text>
                 {Boolean(card.subtitle) && (
                   <Text
                     numberOfLines={1}
-                    style={{ fontSize: 11, color: "rgba(255,255,255,0.7)" }}
+                    style={{
+                      fontSize: lineSize,
+                      color: "rgba(255,255,255,0.7)",
+                    }}
                   >
                     {card.subtitle}
                   </Text>
@@ -168,14 +178,14 @@ const CardComponent: React.FC<CardProps> = ({
             {progressBar}
             <Text
               numberOfLines={2}
-              style={{ fontSize: 13, fontWeight: "600", marginTop: 2 }}
+              style={{ fontSize: titleSize, fontWeight: "600", marginTop: 2 }}
             >
               {card.title}
             </Text>
             {Boolean(card.subtitle) && (
               <Text
                 numberOfLines={1}
-                style={{ fontSize: 11, color: "rgba(255,255,255,0.7)" }}
+                style={{ fontSize: lineSize, color: "rgba(255,255,255,0.7)" }}
               >
                 {card.subtitle}
               </Text>
@@ -183,7 +193,7 @@ const CardComponent: React.FC<CardProps> = ({
             {Boolean(card.detail) && (
               <Text
                 numberOfLines={1}
-                style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}
+                style={{ fontSize: lineSize, color: "rgba(255,255,255,0.5)" }}
               >
                 {card.detail}
               </Text>

@@ -7,13 +7,13 @@ import { Text } from "@/components/common/Text";
 import { Colors } from "@/constants/Colors";
 import { Card } from "./Card";
 import {
-  CARD_LAYOUTS,
   type CardData,
   type CardKind,
   type CardSlots,
   cardRowHeight,
 } from "./CardData";
 import { CardRowSkeleton } from "./CardRowSkeleton";
+import { useCardLayout } from "./useCardLayout";
 import { useItemCardBehavior } from "./useItemCardBehavior";
 
 interface Props extends ViewProps {
@@ -111,6 +111,7 @@ export const CardRow: React.FC<Props> = ({
   enableActionSheet = false,
   ...props
 }) => {
+  const layout = useCardLayout(kind);
   const {
     cards,
     handlePress,
@@ -122,6 +123,7 @@ export const CardRow: React.FC<Props> = ({
     items,
     cards: providedCards,
     kind,
+    cardWidth: layout.cardWidth,
     useEpisodePoster,
     showParentTitle,
     selectedId,
@@ -132,7 +134,6 @@ export const CardRow: React.FC<Props> = ({
     enableActionSheet,
   });
 
-  const layout = CARD_LAYOUTS[kind];
   const listRef = useRef<FlashListRef<CardData>>(null);
   // Every card is the same width, so a card always sits at a multiple of this
   // — both for snapping and for bringing one into view.
@@ -168,6 +169,7 @@ export const CardRow: React.FC<Props> = ({
       <Card
         card={item}
         kind={kind}
+        width={layout.cardWidth}
         textPlacement={textPlacement}
         slots={slots}
         onPress={handlePress}
@@ -178,6 +180,7 @@ export const CardRow: React.FC<Props> = ({
     ),
     [
       kind,
+      layout.cardWidth,
       textPlacement,
       slots,
       handlePress,
@@ -211,7 +214,7 @@ export const CardRow: React.FC<Props> = ({
           </View>
         ) : null
       ) : (
-        <View style={{ height: cardRowHeight(kind) + footerHeight }}>
+        <View style={{ height: cardRowHeight(layout) + footerHeight }}>
           <FlashList
             ref={listRef}
             data={cards}

@@ -19,6 +19,7 @@ import { TVActorPage } from "@/components/persons/TVActorPage";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { getUserItemData } from "@/utils/jellyfin/user-library/getUserItemData";
+import { detailHeaderHeight } from "@/utils/tabletLayout";
 
 const PAGE_SIZE = 16;
 
@@ -39,7 +40,11 @@ const MobileActorPage: React.FC<{ personId: string }> = ({ personId }) => {
 
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const headerHeight = detailHeaderHeight(
+    { width: windowWidth, height: windowHeight },
+    PARALLAX_HEADER_HEIGHT,
+  );
 
   const { data: item, isLoading: l1 } = useQuery({
     queryKey: ["item", personId],
@@ -85,9 +90,9 @@ const MobileActorPage: React.FC<{ personId: string }> = ({ personId }) => {
       getItemImageUrl(api, item, "backdrop", {
         // The image covers the header, which spans the window.
         width: windowWidth,
-        height: PARALLAX_HEADER_HEIGHT,
+        height: headerHeight,
       }),
-    [api, item, windowWidth],
+    [api, item, windowWidth, headerHeight],
   );
 
   if (l1)
@@ -101,6 +106,7 @@ const MobileActorPage: React.FC<{ personId: string }> = ({ personId }) => {
 
   return (
     <ParallaxScrollView
+      headerHeight={headerHeight}
       headerImage={
         backdropUrl ? (
           <Image

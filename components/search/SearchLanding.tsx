@@ -6,7 +6,6 @@ import { useAtomValue } from "jotai";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CardRow } from "@/components/cards/CardRow";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import {
@@ -15,6 +14,7 @@ import {
   SEARCH_GENRE_POSTER_COUNT,
 } from "@/constants/Search";
 import useRouter from "@/hooks/useAppRouter";
+import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { getItemNavigation } from "@/utils/itemNavigation";
 import { getGenrePosters, getTopGenres } from "@/utils/jellyfin/genres";

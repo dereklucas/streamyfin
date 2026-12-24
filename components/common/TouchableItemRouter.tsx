@@ -6,7 +6,11 @@ import { longPressFor } from "@/components/cards/Card";
 import useRouter from "@/hooks/useAppRouter";
 import { useItemLongPress } from "@/hooks/useItemActionSheet";
 import type { ItemActionKey } from "@/utils/itemActions";
-import { getItemNavigation, itemRouter } from "@/utils/itemNavigation";
+import {
+  getItemNavigation,
+  isAudiobookLibrary,
+  itemRouter,
+} from "@/utils/itemNavigation";
 import { hasNativeContextMenu, NativeContextMenu } from "./NativeContextMenu";
 
 interface Props extends TouchableOpacityProps {
@@ -39,7 +43,10 @@ export const TouchableItemRouter: React.FC<PropsWithChildren<Props>> = ({
     onOpen?.(item);
     // Force music libraries to navigate via the explicit string route.
     // This avoids losing the dynamic [libraryId] param when going through a nested navigator.
-    if ("CollectionType" in item && item.CollectionType === "music") {
+    if (
+      ("CollectionType" in item && item.CollectionType === "music") ||
+      isAudiobookLibrary(item)
+    ) {
       router.push(itemRouter(item, from) as any);
       return;
     }

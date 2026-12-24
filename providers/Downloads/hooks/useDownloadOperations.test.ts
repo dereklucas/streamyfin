@@ -3,6 +3,7 @@ import type {
   MediaSourceInfo,
 } from "@jellyfin/sdk/lib/generated-client/models";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
+import { DOWNLOAD_SPEED_MIN_ELAPSED_MS } from "@/constants/Downloads";
 import {
   DISK_AVAILABLE,
   DISK_TOTAL,
@@ -43,18 +44,38 @@ jest.mock("@/utils/customHeaders", () =>
   jest.requireActual("@/test-utils/customHeaders").customHeadersModule(),
 );
 
+import { File } from "expo-file-system";
 import { toast } from "sonner-native";
+import { isCancelledTransfer } from "../cancelledTransfers";
 import {
+  addDownloadedItem,
+  clearAllDownloadedItems,
+  getDownloadedItemById,
+} from "../database";
+import {
+  finalizePendingDownload,
   getPendingDownload,
   removePendingDownload,
   savePendingDownload,
 } from "../pendingDownloads";
+import type { JobStatus } from "../types";
 import { getDownloadToastId } from "../utils";
 import { useDownloadOperations } from "./useDownloadOperations";
+import {
+  addSpeedDataPoint,
+  calculateSmoothedETA,
+  calculateSpeed,
+  getSpeedDataDebug,
+  resetAllSpeedData,
+} from "./useDownloadSpeedCalculator";
 
-const SUBTITLE = `${DOCUMENTS}/show_s01e01_subtitle_2.subrip`;
-const TRICKPLAY = `${DOCUMENTS}/show_s01e01_trickplay`;
-const SIDECARS = [SUBTITLE, TRICKPLAY, `${TRICKPLAY}/0.jpg`];
+/** What downloadAdditionalAssets writes next to a video, which is named by its stem. */
+const sidecarsOf = (stem: string) => [
+  `${DOCUMENTS}/${stem}_subtitle_2.subrip`,
+  `${DOCUMENTS}/${stem}_trickplay`,
+  `${DOCUMENTS}/${stem}_trickplay/0.jpg`,
+];
+const SIDECARS = sidecarsOf("item-1.source-1");
 
 const item: BaseItemDto = {
   Id: "item-1",
@@ -65,32 +86,45 @@ const item: BaseItemDto = {
   IndexNumber: 1,
 };
 const mediaSource: MediaSourceInfo = {
+  Id: "source-1",
   MediaStreams: [
     {
       Type: "Subtitle",
       DeliveryMethod: "External",
       Index: 2,
       Codec: "subrip",
-      DeliveryUrl: SUBTITLE,
+      DeliveryUrl: SIDECARS[0],
     },
   ],
 };
 const url = "https://jellyfin.example/Items/item-1/Download";
 const maxBitrate = { key: "Max", value: undefined };
 
-const renderOperations = async () => {
-  const removeProcess = jest.fn();
-  const setProcesses = jest.fn();
+const renderOperations = async (initial: JobStatus[] = []) => {
+  let processes = initial;
+  const removeProcess = jest.fn((id: string) => {
+    processes = processes.filter((p) => p.id !== id);
+  });
+  const setProcesses = jest.fn(
+    (updater: (prev: JobStatus[]) => JobStatus[]) => {
+      processes = updater(processes);
+    },
+  );
   const { result } = await renderHook(() =>
     useDownloadOperations({
-      processes: [],
+      processes: initial,
       setProcesses,
       removeProcess,
       api: { basePath: "https://jellyfin.example" },
       authHeader: "token",
     }),
   );
-  return { operations: result.current, removeProcess, setProcesses };
+  return {
+    operations: result.current,
+    removeProcess,
+    setProcesses,
+    getProcesses: () => processes,
+  };
 };
 
 /** A step of the start that stays pending until the test lets it through. */
@@ -103,21 +137,28 @@ const hold = <T>() => {
 };
 
 /** What downloadAdditionalAssets does before the video is handed to native. */
-const writeSidecars = () => {
-  fakeFiles.add(...SIDECARS);
+const writeSidecars = (videoFileName = "item-1.source-1.mp4") => {
+  const sidecars = sidecarsOf(videoFileName.replace(/\.mp4$/, ""));
+  fakeFiles.add(...sidecars);
   return {
     updatedMediaSource: mediaSource,
-    trickPlayData: { path: `${TRICKPLAY}/`, size: 1 },
+    trickPlayData: { path: `${sidecars[1]}/`, size: 1 },
   };
 };
 
 beforeEach(() => {
   clearMmkv();
+  // The database caches what it parsed, so emptying the store alone would not reset it.
+  clearAllDownloadedItems();
   fakeFiles.clear();
+  resetAllSpeedData();
   jest.clearAllMocks();
   mockDownloader.enqueueDownload.mockResolvedValue(7);
   mockBuildDownloadActivityMetadata.mockResolvedValue(undefined);
-  mockDownloadAdditionalAssets.mockImplementation(async () => writeSidecars());
+  mockDownloadAdditionalAssets.mockImplementation(
+    async ({ videoFileName }: { videoFileName: string }) =>
+      writeSidecars(videoFileName),
+  );
   jest.spyOn(console, "log").mockImplementation(() => {});
   jest.spyOn(console, "warn").mockImplementation(() => {});
   jest.spyOn(console, "error").mockImplementation(() => {});
@@ -152,6 +193,54 @@ describe("cancelDownload", () => {
     await act(() => operations.cancelDownload("item-1"));
 
     expect(fakeFiles.deleted()).toEqual([]);
+  });
+
+  // Cancelling left speed samples and the smoothed ETA cached for the item, so a
+  // restart either logged a spurious bytes-decreased warning or blended with the
+  // cancelled transfer.
+  it("clears cached speed samples and smoothed ETA for the cancelled item", async () => {
+    const MB = 1024 * 1024;
+    const totalBytes = 200 * MB;
+    const elapsedSec = DOWNLOAD_SPEED_MIN_ELAPSED_MS / 1000;
+    let now = 1_700_000_000_000;
+    jest.spyOn(Date, "now").mockImplementation(() => now);
+
+    const { operations } = await renderOperations();
+    await act(() =>
+      operations.startBackgroundDownload(url, item, mediaSource, maxBitrate),
+    );
+
+    const firstBytes = 10 * MB * elapsedSec;
+    addSpeedDataPoint("item-1", 0);
+    now += DOWNLOAD_SPEED_MIN_ELAPSED_MS;
+    addSpeedDataPoint("item-1", firstBytes);
+
+    expect(calculateSpeed("item-1")).toBeCloseTo(10 * MB, 2);
+    expect(calculateSmoothedETA("item-1", firstBytes, totalBytes)).toBeCloseTo(
+      (totalBytes - firstBytes) / (10 * MB),
+      2,
+    );
+
+    await act(() => operations.cancelDownload("item-1"));
+
+    expect(calculateSpeed("item-1")).toBeUndefined();
+    expect(getSpeedDataDebug("item-1")).toBeUndefined();
+
+    // A fresh transfer starting afterwards at 8 MB/s stays within the EMA reset
+    // ratio of the cancelled transfer, so any retained EMA would blend with the
+    // old estimate instead of matching the new transfer's raw ETA.
+    const nextBytes = 8 * MB * elapsedSec;
+    now += 500;
+    addSpeedDataPoint("item-1", 0);
+    now += DOWNLOAD_SPEED_MIN_ELAPSED_MS;
+    addSpeedDataPoint("item-1", nextBytes);
+
+    expect(calculateSpeed("item-1")).toBeCloseTo(8 * MB, 2);
+    expect(calculateSmoothedETA("item-1", nextBytes, totalBytes)).toBeCloseTo(
+      (totalBytes - nextBytes) / (8 * MB),
+      2,
+    );
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
   // The card, and its cancel button, is on screen before the pending record is saved: staging
@@ -199,10 +288,12 @@ describe("cancelDownload", () => {
       );
       await act(() => operations.cancelDownload("item-1"));
       expect(mockDownloader.cancelDownload).not.toHaveBeenCalled();
-      enqueue.release(7);
+      enqueue.release(8);
       await act(() => started);
 
-      expect(mockDownloader.cancelDownload).toHaveBeenCalledWith(7);
+      expect(mockDownloader.cancelDownload).toHaveBeenCalledWith(8);
+      // A completion of it that still arrives is told apart from the next start's by this.
+      expect(isCancelledTransfer(8)).toBe(true);
       expect(getPendingDownload("item-1")).toBeUndefined();
       expect(fakeFiles.remaining()).toEqual([]);
       expect(toast.success).not.toHaveBeenCalled();
@@ -267,6 +358,44 @@ describe("cancelDownload", () => {
       expect(mockDownloader.enqueueDownload).toHaveBeenCalledTimes(1);
       expect(getPendingDownload("item-1")).toMatchObject({ taskId: 7 });
       expect(fakeFiles.remaining()).toEqual(SIDECARS);
+    });
+
+    // Another version has other names, so nothing would come back for what this one wrote.
+    it("removes what it wrote after the cancel when another version was started since", async () => {
+      const assets = hold<undefined>();
+      mockDownloadAdditionalAssets.mockImplementationOnce(
+        async ({ videoFileName }: { videoFileName: string }) => {
+          await assets.promise;
+          return writeSidecars(videoFileName);
+        },
+      );
+      const { operations } = await renderOperations();
+      const cancelled = operations.startBackgroundDownload(
+        url,
+        item,
+        mediaSource,
+        maxBitrate,
+      );
+      await waitFor(() =>
+        expect(mockDownloadAdditionalAssets).toHaveBeenCalled(),
+      );
+      await act(() => operations.cancelDownload("item-1"));
+      await act(() =>
+        operations.startBackgroundDownload(
+          url,
+          item,
+          { ...mediaSource, Id: "source-2" },
+          maxBitrate,
+        ),
+      );
+
+      assets.release(undefined);
+      await act(() => cancelled);
+
+      expect(getPendingDownload("item-1")?.videoFileName).toBe(
+        "item-1.source-2.mp4",
+      );
+      expect(fakeFiles.remaining()).toEqual(sidecarsOf("item-1.source-2"));
     });
 
     // The user cancelled and was told so. A start that fails after that is not a failed start.
@@ -389,7 +518,7 @@ describe("startBackgroundDownload", () => {
   it("refuses a second start of an item that is still being prepared", async () => {
     const assets = hold<ReturnType<typeof writeSidecars>>();
     mockDownloadAdditionalAssets.mockReturnValueOnce(assets.promise);
-    const { operations, setProcesses } = await renderOperations();
+    const { operations, getProcesses } = await renderOperations();
 
     const first = operations.startBackgroundDownload(
       url,
@@ -411,12 +540,12 @@ describe("startBackgroundDownload", () => {
     await act(() => first);
 
     expect(mockDownloadAdditionalAssets).toHaveBeenCalledTimes(1);
-    expect(setProcesses).toHaveBeenCalledTimes(1);
+    expect(getProcesses()).toHaveLength(1);
     expect(mockDownloader.enqueueDownload).toHaveBeenCalledTimes(1);
   });
 
-  // For item types other than Movie and Episode the video is named after the Jellyfin item id,
-  // which the server chooses: a separator in it used to put the video outside Documents.
+  // The video is named after the Jellyfin item id, which the server chooses: a separator in it
+  // used to put the video outside Documents.
   it("hands native a path directly in Documents for an item whose id has a separator", async () => {
     const hostile: BaseItemDto = { Id: "../escape", Type: "Video" };
     const { operations } = await renderOperations();
@@ -429,10 +558,10 @@ describe("startBackgroundDownload", () => {
     );
 
     expect(mockDownloader.enqueueDownload.mock.calls[0][1]).toBe(
-      "/documents/___escape.mp4",
+      "/documents/___escape.source-1.mp4",
     );
     expect(getPendingDownload("../escape")?.videoFileName).toBe(
-      "___escape.mp4",
+      "___escape.source-1.mp4",
     );
   });
 
@@ -487,6 +616,274 @@ describe("startBackgroundDownload", () => {
     expect(mockDownloadAdditionalAssets).not.toHaveBeenCalled();
     expect(fakeFiles.deleted()).toEqual([]);
   });
+
+  // A download queued behind an active one used to start as "downloading", so it looked stalled
+  // after waiting 15 seconds for the earlier transfer to finish.
+  it("keeps a natively queued download in the queued state without a startTime", async () => {
+    mockDownloader.enqueueDownload.mockResolvedValue(-1);
+    const { operations, getProcesses } = await renderOperations();
+
+    await act(() =>
+      operations.startBackgroundDownload(url, item, mediaSource, maxBitrate),
+    );
+
+    expect(getProcesses()).toHaveLength(1);
+    expect(getProcesses()[0]).toMatchObject({
+      id: "item-1",
+      status: "queued",
+    });
+    expect(getProcesses()[0].startTime).toBeUndefined();
+    expect(getPendingDownload("item-1")?.status).toBe("queued");
+  });
+
+  it("transitions a download from queued to downloading once native starts it", async () => {
+    const enqueue = hold<number>();
+    mockDownloader.enqueueDownload.mockReturnValue(enqueue.promise);
+    const { operations, getProcesses } = await renderOperations();
+
+    const started = operations.startBackgroundDownload(
+      url,
+      item,
+      mediaSource,
+      maxBitrate,
+    );
+    await waitFor(() =>
+      expect(mockDownloader.enqueueDownload).toHaveBeenCalled(),
+    );
+    expect(getProcesses()).toHaveLength(1);
+    expect(getProcesses()[0]).toMatchObject({
+      id: "item-1",
+      status: "queued",
+    });
+    expect(getProcesses()[0].startTime).toBeUndefined();
+
+    enqueue.release(7);
+    await act(() => started);
+
+    expect(getProcesses()).toHaveLength(1);
+    expect(getProcesses()[0]).toMatchObject({
+      id: "item-1",
+      status: "downloading",
+      startTime: expect.any(Date),
+    });
+  });
+
+  it("keeps the startTime set by onDownloadStarted when it fires before enqueueDownload resolves", async () => {
+    const enqueue = hold<number>();
+    mockDownloader.enqueueDownload.mockReturnValue(enqueue.promise);
+    const { operations, setProcesses, getProcesses } = await renderOperations();
+
+    const started = operations.startBackgroundDownload(
+      url,
+      item,
+      mediaSource,
+      maxBitrate,
+    );
+    await waitFor(() =>
+      expect(mockDownloader.enqueueDownload).toHaveBeenCalled(),
+    );
+
+    const startedAt = new Date("2026-10-04T12:00:00.000Z");
+    setProcesses((prev) =>
+      prev.map((p) =>
+        p.id === "item-1"
+          ? { ...p, status: "downloading", startTime: startedAt }
+          : p,
+      ),
+    );
+
+    enqueue.release(7);
+    await act(() => started);
+
+    expect(getProcesses()).toHaveLength(1);
+    expect(getProcesses()[0]).toMatchObject({
+      id: "item-1",
+      status: "downloading",
+      startTime: startedAt,
+    });
+  });
+});
+
+// The video used to be named after the title, so the second of two such downloads replaced the
+// video of the first without a word: the first one then played the other's video.
+describe("two downloads whose titles read the same", () => {
+  const daily: BaseItemDto = {
+    Id: "monday",
+    Name: "2026-10-19",
+    Type: "Episode",
+    SeriesId: "series-1",
+    SeriesName: "Daily",
+    SeasonName: "Season Unknown",
+  };
+  const film: BaseItemDto = {
+    Id: "film-1",
+    Name: "Some Movie",
+    Type: "Movie",
+    ProductionYear: 1999,
+  };
+  /** Each with the name an older version gave both. */
+  const pairs: [string, BaseItemDto, BaseItemDto, string][] = [
+    [
+      "episodes without a number",
+      daily,
+      { ...daily, Id: "tuesday", Name: "2026-10-20" },
+      "daily_s00e00",
+    ],
+    [
+      "movies of one title and year",
+      film,
+      { ...film, Id: "film-2" },
+      "some_movie_1999",
+    ],
+  ];
+
+  /** A download made by an older version: named after its title, as its record says. */
+  const olderDownload = (of: BaseItemDto, stem: string) => ({
+    item: of,
+    mediaSource,
+    videoFilePath: `${DOCUMENTS}/${stem}.mp4`,
+    videoFileName: `${stem}.mp4`,
+    videoFileSize: 1,
+    trickPlayData: { path: `${sidecarsOf(stem)[1]}/`, size: 1 },
+    userData: {
+      audioStreamIndex: 0,
+      subtitleStreamIndex: -1,
+      isTranscoded: false,
+    },
+  });
+  const olderFiles = (stem: string) => [
+    `${DOCUMENTS}/${stem}.mp4`,
+    ...sidecarsOf(stem),
+  ];
+
+  it.each(pairs)("get a file each: %s", async (_label, first, second) => {
+    const { operations } = await renderOperations();
+
+    for (const each of [first, second]) {
+      await act(() =>
+        operations.startBackgroundDownload(url, each, mediaSource, maxBitrate),
+      );
+    }
+
+    const destinations = mockDownloader.enqueueDownload.mock.calls.map(
+      ([, destination]) => destination,
+    );
+    expect(destinations).toEqual([
+      `/documents/${first.Id}.source-1.mp4`,
+      `/documents/${second.Id}.source-1.mp4`,
+    ]);
+    expect(
+      [first, second].map(
+        ({ Id }) => getPendingDownload(Id ?? "")?.videoFileName,
+      ),
+    ).toEqual([`${first.Id}.source-1.mp4`, `${second.Id}.source-1.mp4`]);
+    expect(fakeFiles.remaining()).toEqual([
+      ...sidecarsOf(`${first.Id}.source-1`),
+      ...sidecarsOf(`${second.Id}.source-1`),
+    ]);
+  });
+
+  // The server names a source on every video. A download without one still needs a name.
+  it("names a download without a media source id after the item alone", async () => {
+    const { operations } = await renderOperations();
+
+    await act(() =>
+      operations.startBackgroundDownload(url, film, {}, maxBitrate),
+    );
+
+    expect(getPendingDownload("film-1")?.videoFileName).toBe(
+      "film-1.film-1.mp4",
+    );
+  });
+
+  it.each(pairs)(
+    "do not share a fate when one is older and the new one is cancelled: %s",
+    async (_label, older, newer, title) => {
+      fakeFiles.add(...olderFiles(title));
+      addDownloadedItem(olderDownload(older, title));
+      const { operations } = await renderOperations();
+      await act(() =>
+        operations.startBackgroundDownload(url, newer, mediaSource, maxBitrate),
+      );
+
+      await act(() => operations.cancelDownload(newer.Id ?? ""));
+
+      expect(fakeFiles.deleted()).toEqual([
+        ...sidecarsOf(`${newer.Id}.source-1`).slice(0, 2),
+      ]);
+      expect(fakeFiles.remaining()).toEqual(olderFiles(title));
+    },
+  );
+
+  it.each(pairs)(
+    "do not share a fate when the older one is deleted: %s",
+    async (_label, older, newer, title) => {
+      fakeFiles.add(...olderFiles(title));
+      addDownloadedItem(olderDownload(older, title));
+      const { operations } = await renderOperations();
+      await act(() =>
+        operations.startBackgroundDownload(url, newer, mediaSource, maxBitrate),
+      );
+      const newerVideo = `${DOCUMENTS}/${newer.Id}.source-1.mp4`;
+      fakeFiles.add(newerVideo);
+      const pending = getPendingDownload(newer.Id ?? "");
+      if (!pending) throw new Error("the download left no record");
+      finalizePendingDownload(pending, 1);
+
+      await act(() => operations.deleteFile(older.Id ?? ""));
+
+      expect(fakeFiles.remaining()).toEqual([
+        ...sidecarsOf(`${newer.Id}.source-1`),
+        newerVideo,
+      ]);
+      expect(getDownloadedItemById(newer.Id ?? "")?.videoFilePath).toBe(
+        newerVideo,
+      );
+    },
+  );
+
+  // Two older downloads can still be on one file: the video that was replaced is gone, and the
+  // one that is left belongs to both.
+  it("keep the file two older ones share until both are deleted", async () => {
+    const [, first, second] = pairs[0];
+    fakeFiles.add(...olderFiles("daily_s00e00"));
+    addDownloadedItem(olderDownload(first, "daily_s00e00"));
+    addDownloadedItem(olderDownload(second, "daily_s00e00"));
+    const { operations } = await renderOperations();
+
+    await act(() => operations.deleteFile(first.Id ?? ""));
+    expect(fakeFiles.deleted()).toEqual([]);
+
+    await act(() => operations.deleteFile(second.Id ?? ""));
+    expect(fakeFiles.remaining()).toEqual([]);
+  });
+
+  // The app was updated while this one was in flight.
+  it("finish under the name an older version recorded, and delete whole", async () => {
+    fakeFiles.add(...olderFiles("daily_s00e00"));
+    finalizePendingDownload(
+      {
+        itemId: "monday",
+        status: "downloading",
+        enqueuedAt: "2026-10-04T12:00:00.000Z",
+        inputUrl: url,
+        videoFileName: "daily_s00e00.mp4",
+        item: daily,
+        mediaSource,
+        maxBitrate: { key: "Max", value: undefined },
+        deviceId: "device-1",
+      },
+      1,
+    );
+    expect(getDownloadedItemById("monday")?.videoFilePath).toBe(
+      `${DOCUMENTS}/daily_s00e00.mp4`,
+    );
+    const { operations } = await renderOperations();
+
+    await act(() => operations.deleteFile("monday"));
+
+    expect(fakeFiles.remaining()).toEqual([]);
+  });
 });
 
 describe("appSizeUsage", () => {
@@ -500,5 +897,38 @@ describe("appSizeUsage", () => {
       remaining: DISK_AVAILABLE,
       appSize: 0,
     });
+  });
+
+  it.each([
+    ["a new download", "item-1.source-1.mp4"],
+    ["one an older version started", "show_s01e01.mp4"],
+  ])("counts the video of %s while it arrives", async (_label, name) => {
+    // The fake disk has no sizes of its own.
+    const size = jest.fn(() => 100);
+    Object.defineProperty(File.prototype, "size", {
+      configurable: true,
+      get: size,
+    });
+    try {
+      savePendingDownload({
+        itemId: "item-1",
+        status: "downloading",
+        enqueuedAt: "2026-10-04T12:00:00.000Z",
+        inputUrl: url,
+        videoFileName: name,
+        item,
+        mediaSource,
+        maxBitrate: { key: "Max", value: undefined },
+        deviceId: "device-1",
+      });
+      fakeFiles.add(`${DOCUMENTS}/${name}`);
+      const { operations } = await renderOperations([
+        { id: "item-1", item } as JobStatus,
+      ]);
+
+      expect((await operations.appSizeUsage()).appSize).toBe(100);
+    } finally {
+      Reflect.deleteProperty(File.prototype, "size");
+    }
   });
 });

@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -52,7 +53,30 @@ interface GlobalModalProviderProps {
   children: ReactNode;
 }
 
+// On TV <GlobalModal> is never mounted and TV consumers open modals via
+// navigation: a pass-through with no-ops keeps useGlobalModal total.
+const TV_VALUE: GlobalModalContextType = {
+  showModal: () => {},
+  hideModal: () => {},
+  isVisible: false,
+  modalState: { content: null },
+  modalRef: { current: null },
+};
+
 export const GlobalModalProvider: React.FC<GlobalModalProviderProps> = ({
+  children,
+}) => {
+  if (Platform.isTV) {
+    return (
+      <GlobalModalContext.Provider value={TV_VALUE}>
+        {children}
+      </GlobalModalContext.Provider>
+    );
+  }
+  return <GlobalModalProviderMobile>{children}</GlobalModalProviderMobile>;
+};
+
+const GlobalModalProviderMobile: React.FC<GlobalModalProviderProps> = ({
   children,
 }) => {
   const [modalState, setModalState] = useState<GlobalModalState>({
@@ -98,13 +122,10 @@ export const GlobalModalProvider: React.FC<GlobalModalProviderProps> = ({
     return () => subscription.remove();
   }, [isVisible, hideModal]);
 
-  const value = {
-    showModal,
-    hideModal,
-    isVisible,
-    modalState,
-    modalRef,
-  };
+  const value = useMemo(
+    () => ({ showModal, hideModal, isVisible, modalState, modalRef }),
+    [showModal, hideModal, isVisible, modalState],
+  );
 
   return (
     <GlobalModalContext.Provider value={value}>

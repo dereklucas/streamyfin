@@ -66,6 +66,22 @@ describe("useItemMenus", () => {
     expect(menus.menuActionsFor("unknown")).toBeUndefined();
   });
 
+  // The home hero builds its cards' menus as it renders; read after an effect,
+  // its first cards had none.
+  test("knows the items in the render they arrive in", async () => {
+    const seen: Array<string[] | undefined> = [];
+    const RenderTimeHarness = ({ items }: { items?: BaseItemDto[] }) => {
+      const { menuActionsFor } = useItemMenus(items);
+      seen.push(menuActionsFor("movie")?.map((a) => a.key));
+      return null;
+    };
+    const view = await render(<RenderTimeHarness />);
+    await view.rerender(<RenderTimeHarness items={ITEMS} />);
+
+    expect(seen.at(0)).toBeUndefined();
+    expect(seen.at(-1)).toContain("play");
+  });
+
   test("runs a chosen action for that item", async () => {
     await render(<Harness items={ITEMS} />);
 

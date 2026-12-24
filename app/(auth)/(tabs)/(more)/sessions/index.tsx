@@ -16,13 +16,16 @@ import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import Poster from "@/components/posters/Poster";
 import { SessionModeControls } from "@/components/sessions/SessionModeControls";
+import { JELLYFIN_TICKS_PER_SECOND } from "@/constants/Jellyfin";
 import { useInterval } from "@/hooks/useInterval";
 import { useSessions, type useSessionsProps } from "@/hooks/useSessions";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { formatBitrate } from "@/utils/bitrate";
-import { getPrimaryImageUrl } from "@/utils/jellyfin/image/getPrimaryImageUrl";
+import { episodeCode } from "@/utils/episodeLabel";
+import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { formatTimeString } from "@/utils/time";
 
+// Covered by components/sessions/SessionsPage.test.tsx.
 export default function SessionsPage() {
   const { sessions, isLoading } = useSessions({} as useSessionsProps);
   const { t } = useTranslation();
@@ -62,13 +65,16 @@ interface SessionCardProps {
   session: SessionInfoDto;
 }
 
+/** Width of the poster on a session card (`w-20`), in points. */
+const SESSION_POSTER_WIDTH = 80;
+
 const SessionCard = ({ session }: SessionCardProps) => {
   const api = useAtomValue(apiAtom);
   const [remainingTicks, setRemainingTicks] = useState<number>(0);
 
   const tick = () => {
     if (session.PlayState?.IsPaused) return;
-    setRemainingTicks(remainingTicks - 10000000);
+    setRemainingTicks(remainingTicks - JELLYFIN_TICKS_PER_SECOND);
   };
 
   const getProgressPercentage = () => {
@@ -175,7 +181,9 @@ const SessionCard = ({ session }: SessionCardProps) => {
         <View className='w-20 pr-4'>
           <Poster
             id={session.NowPlayingItem?.Id}
-            url={getPrimaryImageUrl({ api, item: session.NowPlayingItem })}
+            url={getItemImageUrl(api, session.NowPlayingItem, "poster", {
+              width: SESSION_POSTER_WIDTH,
+            })}
           />
         </View>
         <View className='w-full flex-1'>
@@ -187,9 +195,12 @@ const SessionCard = ({ session }: SessionCardProps) => {
                     {session.NowPlayingItem?.Name}
                   </Text>
                   <Text numberOfLines={1} className='text-xs opacity-50'>
-                    {`S${session.NowPlayingItem.ParentIndexNumber?.toString()}:E${session.NowPlayingItem.IndexNumber?.toString()}`}
-                    {" - "}
-                    {session.NowPlayingItem.SeriesName}
+                    {[
+                      episodeCode(session.NowPlayingItem, ":"),
+                      session.NowPlayingItem.SeriesName,
+                    ]
+                      .filter(Boolean)
+                      .join(" - ")}
                   </Text>
                 </>
               ) : (

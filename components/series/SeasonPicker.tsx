@@ -1,6 +1,7 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
+import { Image } from "expo-image";
 import { atom, useAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +14,7 @@ import {
 import { SyncPlayQueueButton } from "@/components/syncplay/SyncPlayQueueButton";
 import { SEASON_ICON_SIZE } from "@/constants/Values";
 import { useEpisodeAirLabels } from "@/hooks/useEpisodeAirLabels";
+import { useSeerrSeriesRequest } from "@/hooks/useSeerrSeriesRequest";
 import { playableQueueItems, useShuffleQueue } from "@/hooks/useShuffleQueue";
 import { useDownload } from "@/providers/DownloadProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
@@ -61,6 +63,7 @@ export const SeasonPicker: React.FC<Props> = ({
   const [seasonIndexState, setSeasonIndexState] = useAtom(seasonIndexAtom);
   const { t } = useTranslation();
   const isOffline = useOfflineMode();
+  const requestMore = useSeerrSeriesRequest(item);
   const { getDownloadedItems, refreshKey } = useDownload();
   const { startShuffle } = useShuffleQueue();
 
@@ -262,7 +265,10 @@ export const SeasonPicker: React.FC<Props> = ({
 
   return (
     <View>
-      <View className='flex flex-row justify-start items-center px-4'>
+      <View
+        className='flex flex-row flex-wrap justify-start items-center px-4'
+        style={{ gap: 8 }}
+      >
         <SeasonDropdown
           item={item}
           seasons={seasons}
@@ -277,7 +283,7 @@ export const SeasonPicker: React.FC<Props> = ({
           }}
         />
         {episodes?.length && !isOffline ? (
-          <View className='flex flex-row items-center space-x-2'>
+          <View className='flex flex-row items-center' style={{ gap: 8 }}>
             <DownloadItems
               title={t("item_card.download.download_season")}
               className='ml-2'
@@ -296,11 +302,27 @@ export const SeasonPicker: React.FC<Props> = ({
             accessibilityLabel={t("player.shuffle_season")}
             onPress={() => startShuffle(episodes ?? [], { isOffline })}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            className='ml-2'
           >
             <HeaderIcon name='shuffle' size={SEASON_ICON_SIZE} />
           </TouchableOpacity>
         ) : null}
+        {requestMore && (
+          <TouchableOpacity
+            onPress={requestMore}
+            accessibilityRole='button'
+            accessibilityLabel={t("seerr.request_more")}
+            className='ml-auto flex-row items-center px-2'
+            style={{ minHeight: 44 }}
+          >
+            <Image
+              source={require("@/assets/icons/seerr-logo.svg")}
+              style={{ width: 18, height: 18 }}
+            />
+            <Text numberOfLines={1} className='ml-1.5 text-xs font-semibold'>
+              {t("seerr.request_more")}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
       <View className='px-4 flex flex-col mt-4'>
         {episodeRow === "loading" ? (

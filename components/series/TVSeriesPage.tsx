@@ -21,10 +21,10 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ItemImage } from "@/components/common/ItemImage";
 import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
+import { SeerrRequestIcon } from "@/components/seerr/SeerrRequestIcon";
 import { episodeRowState } from "@/components/series/episodeRowState";
 import { seasonIndexAtom } from "@/components/series/SeasonPicker";
 import { TVEpisodeList } from "@/components/series/TVEpisodeList";
@@ -39,8 +39,11 @@ import {
 } from "@/constants/TVDetailLayout";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
+import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useSeerrSeriesRequest } from "@/hooks/useSeerrSeriesRequest";
 import { useShuffleQueue } from "@/hooks/useShuffleQueue";
 import { useTVItemActionModal } from "@/hooks/useTVItemActionModal";
+import { useTVModalOpener } from "@/hooks/useTVModalOpener";
 import { useTVOptionModal } from "@/hooks/useTVOptionModal";
 import { useTVSeriesSeasonModal } from "@/hooks/useTVSeriesSeasonModal";
 import { useTVThemeMusic } from "@/hooks/useTVThemeMusic";
@@ -54,6 +57,8 @@ import {
   downloadsKeyPart,
   getDownloadedEpisodesForSeason,
 } from "@/utils/downloads/offline-series";
+import { episodeCode } from "@/utils/episodeLabel";
+import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
 import { seasonHeading, seasonLabel } from "@/utils/seasonLabel";
 import { replacementSeason } from "@/utils/seasonSelection";
@@ -62,6 +67,9 @@ import { getSeriesPlaybackTarget } from "@/utils/seriesPlaybackTarget";
 const HORIZONTAL_PADDING = scaleSize(80);
 const TOP_PADDING = scaleSize(140);
 const SCALE_PADDING = scaleSize(20);
+// The row holds up to five buttons; an unbounded play or season label would
+// push the trailing controls out of the column and over the poster.
+const ACTION_LABEL_MAX_WIDTH = scaleSize(280);
 
 interface TVSeriesPageProps {
   item: BaseItemDto;
@@ -91,6 +99,7 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
   const { showSeasonModal } = useTVSeriesSeasonModal();
   const { showItemActions } = useTVItemActionModal();
   const { startShuffle } = useShuffleQueue();
+  const requestMore = useSeerrSeriesRequest(item);
   const { showOptions } = useTVOptionModal();
   const seasonModalState = useAtomValue(tvSeriesSeasonModalAtom);
   const isSeasonModalVisible = seasonModalState !== null;
@@ -103,6 +112,21 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
 
   // Focus guide refs (using useState to trigger re-renders when refs are set)
   const [playButtonRef, setPlayButtonRef] = useState<ViewInstance | null>(null);
+
+  // Hand the focus back to the play button once the season modal's route has
+  // left the screen. A preferred-focus flip in the commit that re-enables the
+  // button is dropped, so the request waits for the route instead.
+  const seasonModalWasOpen = useRef(false);
+  useEffect(() => {
+    if (isSeasonModalVisible) {
+      seasonModalWasOpen.current = true;
+      return;
+    }
+    if (!seasonModalWasOpen.current) return;
+    seasonModalWasOpen.current = false;
+    const timer = setTimeout(() => requestTVFocus(playButtonRef), 300);
+    return () => clearTimeout(timer);
+  }, [isSeasonModalVisible, playButtonRef]);
   const [firstEpisodeRef, setFirstEpisodeRef] = useState<ViewInstance | null>(
     null,
   );
@@ -330,6 +354,8 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
     t,
   ]);
 
+  const shuffleOpener = useTVModalOpener({ onPress: handleShuffle });
+
   // Handle season selection
   const handleSeasonSelect = useCallback(
     (seasonIdx: number) => {
@@ -374,15 +400,15 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
   const playButtonText = useMemo(() => {
     if (!nextUnwatchedEpisode) return t("common.play");
 
-    const season = nextUnwatchedEpisode.ParentIndexNumber;
-    const episode = nextUnwatchedEpisode.IndexNumber;
     const hasProgress =
       (nextUnwatchedEpisode.UserData?.PlaybackPositionTicks ?? 0) > 0;
 
-    if (hasProgress) {
-      return `${t("home.continue")} S${season}:E${episode}`;
-    }
-    return `${t("common.play")} S${season}:E${episode}`;
+    return [
+      t(hasProgress ? "home.continue" : "common.play"),
+      episodeCode(nextUnwatchedEpisode, ":"),
+    ]
+      .filter(Boolean)
+      .join(" ");
   }, [nextUnwatchedEpisode, t]);
 
   if (!item) return null;
@@ -400,8 +426,10 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
         }}
       >
         <ItemImage
-          variant='Backdrop'
+          kind='backdrop'
           item={item}
+          width={windowWidth}
+          height={windowHeight}
           style={{ width: "100%", height: "100%" }}
         />
         {/* Gradient overlays for readability */}
@@ -456,13 +484,14 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
             <View
               style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
                 gap: scaleSize(16),
                 marginTop: scaleSize(32),
               }}
             >
               <TVButton
                 onPress={handlePlayNextEpisode}
-                hasTVPreferredFocus={!isSeasonModalVisible}
+                hasTVPreferredFocus
                 disabled={isSeasonModalVisible}
                 variant='primary'
                 refSetter={setPlayButtonRef}
@@ -474,10 +503,12 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
                   style={{ marginRight: scaleSize(10) }}
                 />
                 <Text
+                  numberOfLines={1}
                   style={{
                     fontSize: typography.callout,
                     fontWeight: "bold",
                     color: "#000000",
+                    maxWidth: ACTION_LABEL_MAX_WIDTH,
                   }}
                 >
                   {playButtonText}
@@ -491,11 +522,13 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
                   variant='glass'
                 >
                   <Text
+                    numberOfLines={1}
                     style={{
                       fontSize: typography.callout,
                       fontWeight: "bold",
                       color: "#FFFFFF",
                       marginRight: scaleSize(10),
+                      maxWidth: ACTION_LABEL_MAX_WIDTH,
                     }}
                   >
                     {selectedSeasonName}
@@ -510,7 +543,9 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
 
               {allEpisodes.length > 1 && (
                 <TVButton
-                  onPress={handleShuffle}
+                  refSetter={shuffleOpener.ref}
+                  hasTVPreferredFocus={shuffleOpener.hasTVPreferredFocus}
+                  onPress={shuffleOpener.onPress}
                   disabled={isSeasonModalVisible}
                   variant='primary'
                 >
@@ -521,13 +556,37 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
                     style={{ marginRight: scaleSize(10) }}
                   />
                   <Text
+                    numberOfLines={1}
                     style={{
                       fontSize: typography.callout,
                       fontWeight: "bold",
                       color: "#000000",
+                      maxWidth: ACTION_LABEL_MAX_WIDTH,
                     }}
                   >
                     {t("player.shuffle")}
+                  </Text>
+                </TVButton>
+              )}
+
+              {requestMore && (
+                <TVButton
+                  onPress={requestMore}
+                  disabled={isSeasonModalVisible}
+                  variant='primary'
+                >
+                  <SeerrRequestIcon size={scaleSize(28)} color='#000000' />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: typography.callout,
+                      fontWeight: "bold",
+                      color: "#000000",
+                      marginLeft: scaleSize(10),
+                      maxWidth: ACTION_LABEL_MAX_WIDTH,
+                    }}
+                  >
+                    {t("seerr.request_more")}
                   </Text>
                 </TVButton>
               )}
@@ -555,8 +614,10 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
               }}
             >
               <ItemImage
-                variant='Primary'
+                kind='primary'
                 item={item}
+                width={windowWidth * TV_DETAIL_POSTER_WIDTH_RATIO}
+                height={windowWidth * TV_DETAIL_POSTER_WIDTH_RATIO * 1.5}
                 style={{ width: "100%", height: "100%" }}
               />
             </View>

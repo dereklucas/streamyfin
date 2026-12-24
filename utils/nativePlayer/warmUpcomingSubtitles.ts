@@ -1,22 +1,25 @@
 import type { Api } from "@jellyfin/sdk";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
 import { getStreamUrl } from "@/utils/jellyfin/media/getStreamUrl";
-import type { generateDeviceProfile } from "@/utils/profiles/native";
+import type {
+  generateDeviceProfile,
+  PlayerType,
+} from "@/utils/profiles/native";
 import { prefetchExternalSubtitles } from "./externalSubtitles";
 
 /**
  * Fetch the sidecar subtitles of an item that is about to play — the next
  * episode of the queue — into the cache while something else is still on
- * screen. Resolves true when every sidecar landed on disk, false when the swap
- * would still have to fetch one (a failed negotiation, a budget miss), so the
- * caller can try again. The next-episode swap runs this same prefetch inline
- * (`buildNativePlayerConfig`), and on a slow path that wait is the delay
- * between one episode ending and the next one starting to load; warming
- * turns it into a cache hit.
+ * screen. Resolves true when every sidecar landed on disk, false when the
+ * swap's background delivery would still have to fetch one (a failed
+ * negotiation, a budget miss), so the caller can try again. The swap links
+ * cached sidecars synchronously and fetches the rest after the player is up,
+ * so a warm hit makes the subtitles available the moment the next episode
+ * starts instead of a few seconds into it.
  *
  * Best effort by design: a warm that fails or misses its budget costs
- * nothing — the swap fetches the subtitle itself, exactly as it would have
- * without the warm.
+ * nothing — the swap's background delivery fetches the subtitle itself,
+ * exactly as it would have without the warm.
  */
 export const warmUpcomingSubtitles = async (params: {
   api: Api;
@@ -24,6 +27,8 @@ export const warmUpcomingSubtitles = async (params: {
   userId?: string;
   /** Same profile inputs the swap's negotiation uses, so DeliveryUrls agree. */
   deviceProfile: ReturnType<typeof generateDeviceProfile>;
+  /** The engine `deviceProfile` was made for. */
+  player: PlayerType;
   /**
    * The version the swap would pick (jellyfin-androidtv-style name match).
    * Without it the negotiation answers with the server's default version and
@@ -31,10 +36,11 @@ export const warmUpcomingSubtitles = async (params: {
    * swap's cache key carries the source id), just wasted.
    */
   mediaSourceId?: string | null;
-  /** The tracks and bitrate cap the swap will carry, so both negotiate alike. */
+  /** The tracks and quality the swap will carry, so both negotiate alike. */
   audioStreamIndex?: number;
   subtitleStreamIndex?: number;
   maxStreamingBitrate?: number;
+  forceOriginal?: boolean;
 }): Promise<boolean> => {
   if (!params.item.Id) return true;
   try {
@@ -48,7 +54,9 @@ export const warmUpcomingSubtitles = async (params: {
       audioStreamIndex: params.audioStreamIndex ?? 0,
       subtitleStreamIndex: params.subtitleStreamIndex,
       maxStreamingBitrate: params.maxStreamingBitrate,
+      forceOriginal: params.forceOriginal,
       deviceProfile: params.deviceProfile,
+      player: params.player,
       mediaSourceId: params.mediaSourceId ?? undefined,
       // Nothing plays this negotiation: a source that needs opening must not
       // be opened for it, it would never be closed.

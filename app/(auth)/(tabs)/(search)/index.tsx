@@ -18,7 +18,6 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, RefreshControl, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CardRow } from "@/components/cards/CardRow";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
@@ -51,6 +50,7 @@ import {
 import { SEARCH_RESULT_LIMIT } from "@/constants/Search";
 import useRouter from "@/hooks/useAppRouter";
 import { useFocusOnRepeatTabPress } from "@/hooks/useFocusOnRepeatTabPress";
+import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useSearchHistory } from "@/hooks/useSearchHistory";
 import { useSeerr } from "@/hooks/useSeerr";
 import { useServerVersion } from "@/hooks/useServerVersion";
@@ -61,7 +61,7 @@ import { useSettings } from "@/utils/atoms/settings";
 import { getIntegrationHeaders } from "@/utils/customHeaders";
 import { isAbortLikeError } from "@/utils/errors";
 import { itemRouter } from "@/utils/itemNavigation";
-import { getPrimaryImageUrl } from "@/utils/jellyfin/image/getPrimaryImageUrl";
+import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { searchPeople, searchStudios } from "@/utils/jellyfin/search";
 import { logAndCaptureError } from "@/utils/log";
 import { isSeerrQuery } from "@/utils/seerr/queries";
@@ -73,6 +73,12 @@ import { createStreamystatsApi } from "@/utils/streamystats";
 
 // The people and studio requests are covered by utils/jellyfin/search.test.ts,
 // the TV's studio section by components/search/TVSearchPage.test.tsx.
+/** Side of an artist's round photo in the search results, in points. */
+const SEARCH_ARTIST_ARTWORK_SIZE = 80;
+
+/** Side of an album, song or playlist cover in the search results, in points. */
+const SEARCH_ARTWORK_SIZE = 112;
+
 export default function SearchPage() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
@@ -84,7 +90,7 @@ export default function SearchPage() {
 
   const [user] = useAtom(userAtom);
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const { q } = params as { q: string };
 
@@ -129,7 +135,7 @@ export default function SearchPage() {
   const serverVersion = useServerVersion();
 
   const { settings } = useSettings();
-  const { seerrApi } = useSeerr();
+  const { seerrApi, seerrUser } = useSeerr();
   const [seerrOrderBy, setSeerrOrderBy] = useState<SeerrSearchSort>(
     SeerrSearchSort[SeerrSearchSort.DEFAULT] as unknown as SeerrSearchSort,
   );
@@ -505,7 +511,7 @@ export default function SearchPage() {
     playlists,
   } = useMemo(() => {
     const sorted = (items?: BaseItemDto[]) =>
-      sortLibraryResults(items, librarySort, librarySortOrder);
+      sortLibraryResults(items, librarySort, librarySortOrder, i18n.language);
     return {
       movies: sorted(moviesFound),
       series: sorted(seriesFound),
@@ -531,6 +537,7 @@ export default function SearchPage() {
     playlistsFound,
     librarySort,
     librarySortOrder,
+    i18n.language,
   ]);
 
   const noResults = useMemo(() => {
@@ -813,6 +820,8 @@ export default function SearchPage() {
         searchType={searchType}
         setSearchType={setSearchType}
         showDiscover={!!seerrApi}
+        seerrApi={seerrApi}
+        seerrPermissions={seerrUser?.permissions}
         sortButtons={tvSortButtons}
         seerrMovies={seerrMovieResults}
         seerrTv={seerrTvResults}
@@ -927,7 +936,9 @@ export default function SearchPage() {
               items={artists}
               header={t("search.artists")}
               renderItem={(item: BaseItemDto) => {
-                const imageUrl = getPrimaryImageUrl({ api, item });
+                const imageUrl = getItemImageUrl(api, item, "primary", {
+                  width: SEARCH_ARTIST_ARTWORK_SIZE,
+                });
                 return (
                   <TouchableItemRouter
                     item={item}
@@ -937,9 +948,9 @@ export default function SearchPage() {
                   >
                     <View
                       style={{
-                        width: 80,
-                        height: 80,
-                        borderRadius: 40,
+                        width: SEARCH_ARTIST_ARTWORK_SIZE,
+                        height: SEARCH_ARTIST_ARTWORK_SIZE,
+                        borderRadius: SEARCH_ARTIST_ARTWORK_SIZE / 2,
                         overflow: "hidden",
                         backgroundColor: "#1a1a1a",
                       }}
@@ -967,7 +978,9 @@ export default function SearchPage() {
               items={albums}
               header={t("search.albums")}
               renderItem={(item: BaseItemDto) => {
-                const imageUrl = getPrimaryImageUrl({ api, item });
+                const imageUrl = getItemImageUrl(api, item, "primary", {
+                  width: SEARCH_ARTWORK_SIZE,
+                });
                 return (
                   <TouchableItemRouter
                     item={item}
@@ -977,8 +990,8 @@ export default function SearchPage() {
                   >
                     <View
                       style={{
-                        width: 112,
-                        height: 112,
+                        width: SEARCH_ARTWORK_SIZE,
+                        height: SEARCH_ARTWORK_SIZE,
                         borderRadius: 8,
                         overflow: "hidden",
                         backgroundColor: "#1a1a1a",
@@ -1010,7 +1023,9 @@ export default function SearchPage() {
               items={songs}
               header={t("search.songs")}
               renderItem={(item: BaseItemDto) => {
-                const imageUrl = getPrimaryImageUrl({ api, item });
+                const imageUrl = getItemImageUrl(api, item, "primary", {
+                  width: SEARCH_ARTWORK_SIZE,
+                });
                 return (
                   <TouchableItemRouter
                     item={item}
@@ -1020,8 +1035,8 @@ export default function SearchPage() {
                   >
                     <View
                       style={{
-                        width: 112,
-                        height: 112,
+                        width: SEARCH_ARTWORK_SIZE,
+                        height: SEARCH_ARTWORK_SIZE,
                         borderRadius: 8,
                         overflow: "hidden",
                         backgroundColor: "#1a1a1a",
@@ -1053,7 +1068,9 @@ export default function SearchPage() {
               items={playlists}
               header={t("search.playlists")}
               renderItem={(item: BaseItemDto) => {
-                const imageUrl = getPrimaryImageUrl({ api, item });
+                const imageUrl = getItemImageUrl(api, item, "primary", {
+                  width: SEARCH_ARTWORK_SIZE,
+                });
                 return (
                   <TouchableItemRouter
                     item={item}
@@ -1063,8 +1080,8 @@ export default function SearchPage() {
                   >
                     <View
                       style={{
-                        width: 112,
-                        height: 112,
+                        width: SEARCH_ARTWORK_SIZE,
+                        height: SEARCH_ARTWORK_SIZE,
                         borderRadius: 8,
                         overflow: "hidden",
                         backgroundColor: "#1a1a1a",

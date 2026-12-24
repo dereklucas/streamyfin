@@ -5,7 +5,7 @@ import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { SEARCH_GENRE_POSTER_COUNT } from "@/constants/Search";
 import { apiAtom } from "@/providers/JellyfinProvider";
-import { getPrimaryImageUrl } from "@/utils/jellyfin/image/getPrimaryImageUrl";
+import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 
 const POSTER_ASPECT = 1.5;
 /** A card's share of the tile's width; the ones behind it slide out right. */
@@ -56,11 +56,7 @@ export const GenreTile: React.FC<{
           .reverse()
           .map(({ item, index }) => {
             const uri = item
-              ? getPrimaryImageUrl({
-                  api,
-                  item,
-                  width: Math.round(cardWidth * 3),
-                })
+              ? getItemImageUrl(api, item, "poster", { width: cardWidth })
               : null;
             return (
               <View

@@ -49,7 +49,8 @@ export const HomeScreenQuickActions = () => {
   });
 
   // The Libraries tab's own query (components/library/Libraries.tsx), so the
-  // two share a cache, and its filters: no hidden libraries, no books.
+  // two share a cache, and its filters: no hidden libraries, and
+  // no books.
   const { settings } = useSettings();
   const { data: userViews } = useQuery({
     queryKey: ["user-views", user?.Id],

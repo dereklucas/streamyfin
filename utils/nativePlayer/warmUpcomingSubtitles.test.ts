@@ -6,17 +6,11 @@ import type {
 import { CACHE, fakeFiles } from "@/test-utils/fileSystem";
 import { generateDeviceProfile } from "@/utils/profiles/native";
 
-jest.mock(
-  "expo-file-system",
-  () => jest.requireActual("@/test-utils/fileSystem").fileSystemModule,
-);
 // The custom-header barrel touches MMKV and SecureStore; the shared double
 // keeps the pure helpers real.
 jest.mock("@/utils/customHeaders", () =>
   jest.requireActual("@/test-utils/customHeaders").customHeadersModule(),
 );
-// The log module reaches Sentry and MMKV; the prefetch only writes its summary.
-jest.mock("@/utils/log", () => ({ writeInfoLog: jest.fn() }));
 // getStreamUrl negotiates over HTTP; the warm only needs its MediaSources.
 jest.mock("@/utils/jellyfin/media/getStreamUrl", () => ({
   getStreamUrl: jest.fn(),
@@ -37,7 +31,8 @@ const item = {
 } as unknown as BaseItemDto;
 const api = { basePath: "https://jf.example" } as unknown as Api;
 // The real profile builder, exactly what the swap's negotiation passes.
-const deviceProfile = generateDeviceProfile({ player: "mpv" });
+const player = "mpv";
+const deviceProfile = generateDeviceProfile({ player });
 
 const sidecar = (index: number, language: string) => ({
   Type: "Subtitle" as const,
@@ -86,12 +81,14 @@ test("negotiates the item and prefetches its subtitles into the cache", async ()
       api,
       item,
       deviceProfile,
+      player,
       mediaSourceId: "ms-1",
     }),
   ).resolves.toBe(true);
 
   const negotiated = jest.mocked(getStreamUrl).mock.calls[0]?.[0];
   expect(negotiated?.deviceProfile).toBe(deviceProfile);
+  expect(negotiated?.player).toBe(player);
   // Nothing plays this negotiation: a source that needs opening would be
   // opened and never closed.
   expect(negotiated?.autoOpenLiveStream).toBe(false);
@@ -122,10 +119,12 @@ test("negotiates with the tracks and the bitrate cap the swap will carry", async
     api,
     item,
     deviceProfile,
+    player,
     mediaSourceId: "ms-1",
     audioStreamIndex: 2,
     subtitleStreamIndex: 3,
     maxStreamingBitrate: 8_000_000,
+    forceOriginal: true,
   });
 
   // The sidecars Jellyfin answers with depend on these, so a warm that left
@@ -135,6 +134,7 @@ test("negotiates with the tracks and the bitrate cap the swap will carry", async
     audioStreamIndex: 2,
     subtitleStreamIndex: 3,
     maxStreamingBitrate: 8_000_000,
+    forceOriginal: true,
   });
 });
 
@@ -156,6 +156,7 @@ test("fetches the subtitle the swap will show first", async () => {
     api,
     item,
     deviceProfile,
+    player,
     mediaSourceId: "ms-1",
     subtitleStreamIndex: 3,
   });
@@ -172,7 +173,7 @@ test("a failed negotiation is swallowed — the warm is best effort", async () =
     .mockRejectedValue(new Error("PlaybackInfo returned no media source"));
 
   await expect(
-    warmUpcomingSubtitles({ api, item, deviceProfile }),
+    warmUpcomingSubtitles({ api, item, deviceProfile, player }),
   ).resolves.toBe(false);
   expect(fakeFiles.downloads()).toEqual([]);
 });
@@ -184,7 +185,7 @@ test("no media source in the answer prefetches nothing", async () => {
     mediaSource: undefined,
   } as Awaited<ReturnType<typeof getStreamUrl>>);
 
-  await warmUpcomingSubtitles({ api, item, deviceProfile });
+  await warmUpcomingSubtitles({ api, item, deviceProfile, player });
 
   expect(fakeFiles.downloads()).toEqual([]);
 });
@@ -194,6 +195,7 @@ test("an item without an id never negotiates", async () => {
     api,
     item: { Type: "Episode" } as BaseItemDto,
     deviceProfile,
+    player,
   });
 
   expect(jest.mocked(getStreamUrl)).not.toHaveBeenCalled();
@@ -213,6 +215,12 @@ test("resolves false when a sidecar is still off disk, so the warm is tried agai
     .mockRejectedValueOnce(new Error("extraction still running"));
 
   await expect(
-    warmUpcomingSubtitles({ api, item, deviceProfile, mediaSourceId: "ms-1" }),
+    warmUpcomingSubtitles({
+      api,
+      item,
+      deviceProfile,
+      player,
+      mediaSourceId: "ms-1",
+    }),
   ).resolves.toBe(false);
 });

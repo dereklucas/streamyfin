@@ -11,8 +11,14 @@ import {
 } from "@jellyfin/sdk/lib/generated-client";
 import { isAxiosError } from "axios";
 import { atom, useAtom, useAtomValue, useStore } from "jotai";
+import isEqual from "lodash/isEqual";
 import { useCallback, useEffect } from "react";
 import { Platform } from "react-native";
+import {
+  DEFAULT_AUDIOBOOK_PLAYBACK_RATE,
+  DEFAULT_AUDIOBOOK_SKIP_BACK_SECONDS,
+  DEFAULT_AUDIOBOOK_SKIP_FORWARD_SECONDS,
+} from "@/constants/Audiobooks";
 import {
   BITRATE_DETECTION_TTL_MS,
   DETECTED_BITRATE_RATIO,
@@ -29,9 +35,16 @@ import {
   type StillWatchingPreset,
 } from "@/constants/StillWatching";
 import * as ScreenOrientation from "@/packages/expo-screen-orientation";
+// From where it is defined, not from the Cast module's types: importing those counts this file as Cast code,
+// and every settings change would run the Cast end-to-end job (workflows.test.ts). Type-only, nothing is bundled.
+import type { CastReceiverChannel } from "@/plugins/withCast";
 import { apiAtom } from "@/utils/atoms/api";
 import { AUTO_BITRATE, PLAYBACK_BITRATES } from "@/utils/bitrate";
-import { isExpectedError } from "@/utils/errors";
+import {
+  NO_REMOTE_QUALITY,
+  type RemotePlaybackQuality,
+} from "@/utils/cast/remoteQuality";
+import { isExpectedError, isPlainObject } from "@/utils/errors";
 import { logAndCaptureError, writeInfoLog } from "@/utils/log";
 import {
   coerceStillWatchingPreset,
@@ -58,13 +71,6 @@ import {
 const _STREAMYFIN_PLUGIN_ID = "1e9e5d386e6746158719e98a5c34f004";
 const STREAMYFIN_PLUGIN_SETTINGS = PLUGIN_SETTINGS_KEY;
 
-export type DownloadQuality = "original" | "high" | "low";
-
-export type DownloadOption = {
-  label: string;
-  value: DownloadQuality;
-};
-
 export const ScreenOrientationEnum: Record<
   (typeof ScreenOrientation.OrientationLock)[keyof typeof ScreenOrientation.OrientationLock],
   string
@@ -90,21 +96,6 @@ export const ScreenOrientationEnum: Record<
   [ScreenOrientation.OrientationLock.UNKNOWN]:
     "home.settings.other.orientations.UNKNOWN",
 };
-
-export const DownloadOptions: DownloadOption[] = [
-  {
-    label: "Original quality",
-    value: "original",
-  },
-  {
-    label: "High quality",
-    value: "high",
-  },
-  {
-    label: "Small file size",
-    value: "low",
-  },
-];
 
 export type LibraryOptions = {
   display: "row" | "list";
@@ -177,6 +168,34 @@ const normalizePluginValue = (
   // empty value stays empty, so it is not mistaken for an admin's choice.
   if (settingsKey === "stillWatchingPreset") {
     return coerceStillWatchingPreset(value) ?? value;
+  }
+
+  // Not type-checked on the server: a locked quality missing a part or carrying
+  // null/wrong-typed subfields reads them as empty, or the receiver's quality
+  // read and the settings page throw on it.
+  if (settingsKey === "remotePlaybackQuality") {
+    if (value === null || value === undefined) return value;
+    if (!isPlainObject(value)) return undefined;
+    // A quality is a key, which the settings page shows as is when it does not offer it: anything else threw there.
+    const keysOnly = (map: unknown) =>
+      isPlainObject(map)
+        ? Object.fromEntries(
+            Object.entries(map).filter(([, key]) => typeof key === "string"),
+          )
+        : {};
+    return {
+      byKind: keysOnly(value.byKind),
+      byTarget: keysOnly(value.byTarget),
+      // Every reader takes an entry's id, and the settings page shows its name.
+      known: Array.isArray(value.known)
+        ? value.known.filter(
+            (entry) =>
+              isPlainObject(entry) &&
+              typeof entry.id === "string" &&
+              typeof entry.name === "string",
+          )
+        : [],
+    };
   }
 
   if (typeof value !== "object" || value === null) {
@@ -418,8 +437,6 @@ export type HomeHeroMediaType = "movie" | "tv";
 
 export type Settings = {
   home?: Home | null;
-  deviceProfile?: "Expo" | "Native" | "Old";
-  mediaListCollectionIds?: string[];
   preferedLanguage?: string;
   searchEngine: "Marlin" | "Jellyfin" | "Streamystats";
   /** Video player backend. Defaults to MPV when unset (see getActiveVideoPlayer). */
@@ -429,10 +446,15 @@ export type Settings = {
   streamyStatsMovieRecommendations?: boolean;
   streamyStatsSeriesRecommendations?: boolean;
   streamyStatsPromotedWatchlists?: boolean;
-  downloadQuality?: DownloadOption;
   /** iOS only: show a Lock Screen / Dynamic Island Live Activity while a download runs. */
   showDownloadLiveActivity: boolean;
   defaultBitrate?: Bitrate;
+  /** Max asks for the original file, never a transcode; not for live TV, casts or downloads. */
+  neverTranscodeAtMax: boolean;
+  /** The quality a receiver plays at; the item page's and the default one stay this device's. */
+  remotePlaybackQuality: RemotePlaybackQuality;
+  /** The Cast receiver the app launches; null is no choice, and the build's default applies. */
+  castReceiverChannel: CastReceiverChannel | null;
   /** Auto: the share of the measured speed a stream may take. */
   autoBitrateRatio: number;
   /** Auto: how long a measure is used before the next, in minutes. */
@@ -456,7 +478,6 @@ export type Settings = {
    * a volume key press should never interrupt playback.
    */
   subtitlesOnMuteAllowRestart: boolean;
-  showHomeTitles: boolean;
   defaultVideoOrientation: (typeof ScreenOrientation.OrientationLock)[keyof typeof ScreenOrientation.OrientationLock];
   forwardSkipTime: number;
   rewindSkipTime: number;
@@ -521,7 +542,6 @@ export type Settings = {
   enableDoubleTapToSeek: boolean;
   hideVolumeSlider: boolean;
   hideBrightnessSlider: boolean;
-  usePopularPlugin: boolean;
   mergeNextUpAndContinueWatching: boolean;
   /** Home row of episodes about to air, from every TV library. Off by default. */
   showUpcomingOnHome: boolean;
@@ -568,6 +588,17 @@ export type Settings = {
   preferLocalAudio: boolean;
   /** Evens out loudness between music tracks with the server's gains. */
   musicNormalizationMode: MusicNormalizationMode;
+  // Audiobook playback
+  /** Seconds the skip back button and the lock screen's go back. */
+  audiobookSkipBackSeconds: number;
+  /** Seconds the skip forward button and the lock screen's go forward. */
+  audiobookSkipForwardSeconds: number;
+  /** The speed books play at, changed from the player too. */
+  audiobookPlaybackRate: number;
+  /** Go back a few seconds on resume, the more the longer the pause. */
+  audiobookAutoRewind: boolean;
+  /** Fetch the next part of a multi-part book ahead into the audio cache. */
+  audiobookCacheNextPart: boolean;
   // Audio transcoding mode
   audioTranscodeMode: AudioTranscodeMode;
   // Optional third-party lookups. Both call a service directly from the client
@@ -636,8 +667,6 @@ const withoutSignIns = (
 
 export const defaultValues: Settings = {
   home: null,
-  deviceProfile: "Expo",
-  mediaListCollectionIds: [],
   preferedLanguage: undefined,
   searchEngine: "Jellyfin",
   // videoPlayer intentionally undefined — resolved at runtime via
@@ -647,9 +676,12 @@ export const defaultValues: Settings = {
   streamyStatsMovieRecommendations: false,
   streamyStatsSeriesRecommendations: false,
   streamyStatsPromotedWatchlists: false,
-  downloadQuality: DownloadOptions[0],
   showDownloadLiveActivity: true,
   defaultBitrate: AUTO_BITRATE,
+  neverTranscodeAtMax: false,
+  remotePlaybackQuality: NO_REMOTE_QUALITY,
+  // No choice: the build decides, and a build that moves its default carries the user along.
+  castReceiverChannel: null,
   autoBitrateRatio: DETECTED_BITRATE_RATIO,
   autoBitrateTtlMinutes: BITRATE_DETECTION_TTL_MS / 60_000,
   autoBitrateInNetworkMin: IN_NETWORK_MIN_BITRATE,
@@ -669,7 +701,6 @@ export const defaultValues: Settings = {
   rememberSubtitleSelections: true,
   subtitlesOnMute: true,
   subtitlesOnMuteAllowRestart: false,
-  showHomeTitles: true,
   defaultVideoOrientation: ScreenOrientation.OrientationLock.DEFAULT,
   forwardSkipTime: 30,
   rewindSkipTime: 10,
@@ -728,7 +759,6 @@ export const defaultValues: Settings = {
   enableDoubleTapToSeek: true,
   hideVolumeSlider: false,
   hideBrightnessSlider: false,
-  usePopularPlugin: true,
   mergeNextUpAndContinueWatching: false,
   showUpcomingOnHome: false,
   hiddenHomeHeroSections: [],
@@ -753,6 +783,12 @@ export const defaultValues: Settings = {
   // Music playback
   preferLocalAudio: true,
   musicNormalizationMode: DEFAULT_MUSIC_NORMALIZATION_MODE,
+  // Audiobook playback
+  audiobookSkipBackSeconds: DEFAULT_AUDIOBOOK_SKIP_BACK_SECONDS,
+  audiobookSkipForwardSeconds: DEFAULT_AUDIOBOOK_SKIP_FORWARD_SECONDS,
+  audiobookPlaybackRate: DEFAULT_AUDIOBOOK_PLAYBACK_RATE,
+  audiobookAutoRewind: true,
+  audiobookCacheNextPart: true,
   // Audio transcoding mode
   audioTranscodeMode: AudioTranscodeMode.Auto,
   // Optional third-party lookups
@@ -875,6 +911,15 @@ export const migrateStillWatchingSetting = (
   return true;
 };
 
+/** Settings nothing in the app reads any more. */
+const UNREAD_SETTINGS = [
+  "deviceProfile",
+  "downloadQuality",
+  "mediaListCollectionIds",
+  "showHomeTitles",
+  "usePopularPlugin",
+];
+
 const loadSettings = (): Partial<Settings> => {
   const stored = readStoredSettings() as LegacySubtitleSettings & {
     showTVHeroCarousel?: boolean;
@@ -907,6 +952,15 @@ const loadSettings = (): Partial<Settings> => {
     changed = true;
   }
 
+  // Every earlier build stored these with the rest, and each write carries
+  // the stored settings along, so they leave here or never do.
+  for (const key of UNREAD_SETTINGS) {
+    if (key in stored) {
+      delete (stored as Record<string, unknown>)[key];
+      changed = true;
+    }
+  }
+
   // Seerr's settings were stored under the names they had as Jellyseerr.
   if (renameLegacySeerrSettings(stored as Record<string, unknown>)) {
     changed = true;
@@ -920,6 +974,23 @@ const loadSettings = (): Partial<Settings> => {
   if (dropSeededSecrets(stored as Record<string, unknown>, applied)) {
     storage.setAny(PLUGIN_APPLIED_DEFAULTS_KEY, applied);
     changed = true;
+  }
+
+  // A develop build seeded the plugin's remote quality with values that are
+  // not keys, which threw on the quality page: the stored one is cleaned as
+  // the plugin's is.
+  if ("remotePlaybackQuality" in stored) {
+    const quality = normalizePluginValue(
+      "remotePlaybackQuality",
+      stored.remotePlaybackQuality,
+    ) as RemotePlaybackQuality | undefined;
+    if (
+      JSON.stringify(quality) !== JSON.stringify(stored.remotePlaybackQuality)
+    ) {
+      if (quality === undefined) delete stored.remotePlaybackQuality;
+      else stored.remotePlaybackQuality = quality;
+      changed = true;
+    }
   }
 
   if (changed) {
@@ -990,6 +1061,24 @@ const migratePluginSettings = (
       };
     } else {
       delete migrated.stillWatchingPreset;
+    }
+  }
+  // normalizePluginValue drops a non-object quality, but only for the keys it
+  // sees: the lockable wrapper arrives whole, so the same junk inside one is
+  // handled here. Locked, the admin's choice is replaced by no quality rather
+  // than throwing on the settings page; unlocked, the user's own receiver
+  // settings are better than the junk, so the key is left out entirely.
+  const remoteQuality = migrated.remotePlaybackQuality as
+    | Lockable<unknown>
+    | undefined;
+  if (remoteQuality && !isPlainObject(remoteQuality.value)) {
+    if (remoteQuality.locked) {
+      migrated.remotePlaybackQuality = {
+        ...remoteQuality,
+        value: NO_REMOTE_QUALITY,
+      };
+    } else {
+      delete migrated.remotePlaybackQuality;
     }
   }
   const legacy = migrated.showTVHeroCarousel;
@@ -1141,7 +1230,12 @@ export const useSettings = () => {
       if (!stillCurrent()) {
         return undefined;
       }
-      setPluginSettings(newPluginSettings);
+      // This runs at launch and on every return to the foreground: an answer
+      // equal to what is applied would render every useSettings() consumer
+      // again for nothing.
+      if (!isEqual(jotaiStore.get(pluginSettingsAtom), newPluginSettings)) {
+        setPluginSettings(newPluginSettings);
+      }
 
       // Write against the atom's value at apply time, not the hook's render
       // snapshot: this runs while the user can be changing settings (the intro
@@ -1180,9 +1274,11 @@ export const useSettings = () => {
     // isn't disabled in the UI must not persist a value the admin pinned.
     // The read memo already overrides locked keys, but without this guard the
     // write would silently land in user storage and resurface once unlocked.
+    // Read at the write: a sheet left open calls the update of an older render.
+    const locks = jotaiStore.get(pluginSettingsAtom);
     const sanitizedUpdate = Object.fromEntries(
       Object.entries(update).filter(
-        ([key]) => pluginSettings?.[key as keyof Settings]?.locked !== true,
+        ([key]) => locks?.[key as keyof Settings]?.locked !== true,
       ),
     ) as Partial<Settings>;
 

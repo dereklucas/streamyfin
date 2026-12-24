@@ -1,6 +1,6 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { useAtomValue } from "jotai";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ItemActionRunner } from "@/components/common/ItemActionRunner";
 import type { NativeContextMenuAction } from "@/components/common/NativeContextMenu";
@@ -30,11 +30,11 @@ export function useItemMenus(items: BaseItemDto[] | undefined) {
   );
 
   // Read through a ref so a paged list growing `items` does not hand every
-  // memoized poster a new handler.
+  // memoized poster a new handler. Set while rendering: callers ask for the
+  // actions in the same render the items arrive in, and after an effect they
+  // would find no item, leaving that poster without a menu.
   const itemsRef = useRef(items);
-  useLayoutEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
+  itemsRef.current = items;
 
   const menuActionsFor = useCallback(
     (id: string): NativeContextMenuAction[] | undefined => {

@@ -52,7 +52,7 @@
       }
     },
     "production": {
-      "bun": "1.4.4",
+      "bun": "1.4.5",
       "environment": "production",
       "channel": "production",
       "autoIncrement": true,
@@ -65,7 +65,7 @@
       }
     },
     "production-apk": {
-      "bun": "1.4.4",
+      "bun": "1.4.5",
       "environment": "production",
       "autoIncrement": true,
       "android": {
@@ -75,7 +75,7 @@
       }
     },
     "production-apk-tv": {
-      "bun": "1.4.4",
+      "bun": "1.4.5",
       "environment": "production",
       "autoIncrement": true,
       "android": {
@@ -88,7 +88,7 @@
       }
     },
     "production_tv": {
-      "bun": "1.4.4",
+      "bun": "1.4.5",
       "environment": "production",
       "autoIncrement": true,
       "env": {

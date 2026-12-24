@@ -1,6 +1,6 @@
 import { getSystemApi } from "@jellyfin/sdk/lib/utils/api";
 import axios from "axios";
-import { useLocalSearchParams, useNavigation } from "expo-router";
+import { useNavigation } from "expo-router";
 import { t } from "i18next";
 import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,13 +8,17 @@ import { Alert, View } from "react-native";
 import { useMMKVString } from "react-native-mmkv";
 import { toast } from "sonner-native";
 import { Text } from "@/components/common/Text";
+import { QUICK_CONNECT_REQUEST_TIMEOUT_MS } from "@/constants/QuickConnect";
 import { useScaledTVTypography } from "@/constants/TVTypography";
+import { useLoginLink } from "@/hooks/useLoginLink";
 import { useTVMenuKeyInterception } from "@/hooks/useTVBackPress";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import { selectedTVServerAtom } from "@/utils/atoms/selectedTVServer";
 import type { CustomHeader } from "@/utils/customHeaders";
 import {
+  type CheckedServer,
   checkJellyfinServer,
+  HttpNotTriedError,
   ServerTooOldError,
 } from "@/utils/jellyfin/checkServer";
 import { writeErrorLog } from "@/utils/log";
@@ -22,7 +26,6 @@ import { scaleSize } from "@/utils/scaleSize";
 import {
   type AccountSecurityType,
   getPreviousServers,
-  removeServerFromList,
   type SavedServer,
   type SavedServerAccount,
 } from "@/utils/secureCredentials";
@@ -48,7 +51,6 @@ export const TVLogin: React.FC = () => {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
   const navigation = useNavigation();
-  const params = useLocalSearchParams();
   const {
     setServer,
     login,
@@ -59,13 +61,8 @@ export const TVLogin: React.FC = () => {
     loginWithSavedCredential,
     loginWithPassword,
     saveCurrentAccount,
+    removeSavedServer,
   } = useJellyfin();
-
-  const {
-    apiUrl: _apiUrl,
-    username: _username,
-    password: _password,
-  } = params as { apiUrl: string; username: string; password: string };
 
   // Selected server persistence
   const [selectedTVServer, setSelectedTVServer] = useAtom(selectedTVServerAtom);
@@ -90,6 +87,11 @@ export const TVLogin: React.FC = () => {
   // Current selected server for user selection screen
   const [currentServer, setCurrentServer] = useState<SavedServer | null>(null);
   const [serverName, setServerName] = useState<string>("");
+
+  // The address a login link asked for, in the server form to correct. Each
+  // link gets a form of its own: the same one opened again puts its address
+  // back over what was typed since.
+  const [linkForm, setLinkForm] = useState({ server: "", key: 0 });
 
   // Loading states
   const [loadingServerCheck, setLoadingServerCheck] = useState<boolean>(false);
@@ -116,6 +118,8 @@ export const TVLogin: React.FC = () => {
   // approve it.
   const [quickConnectCode, setQuickConnectCode] = useState<string | null>(null);
   const [quickConnectServerId, setQuickConnectServerId] = useState<string>();
+  const [quickConnectServerIdPending, setQuickConnectServerIdPending] =
+    useState(false);
   // The save-account sheet was opened for Quick Connect, not for a password.
   const [quickConnectSaveAsked, setQuickConnectSaveAsked] = useState(false);
   // A start on its way, and the number of the latest one.
@@ -174,22 +178,6 @@ export const TVLogin: React.FC = () => {
     };
   }, [stopQuickConnectPolling]);
 
-  // Handle URL params for server connection
-  useEffect(() => {
-    (async () => {
-      if (_apiUrl) {
-        await setServer({ address: _apiUrl });
-      }
-    })();
-  }, [_apiUrl]);
-
-  // Handle auto-login when api is ready and credentials are provided via URL params
-  useEffect(() => {
-    if (api?.basePath && _apiUrl && _username && _password) {
-      login(_username, _password);
-    }
-  }, [api?.basePath, _apiUrl, _username, _password]);
-
   // Update header
   useEffect(() => {
     navigation.setOptions({
@@ -198,15 +186,44 @@ export const TVLogin: React.FC = () => {
     });
   }, [serverName, navigation]);
 
-  // Handle connecting to a new server
+  // Handle connecting to a new server. Resolves to the server it selected, or
+  // undefined when it did not answer or a later link took its place.
+  const connectAttemptRef = useRef(0);
+  const dropPendingConnect = () => {
+    connectAttemptRef.current++;
+    setLoadingServerCheck(false);
+  };
+
+  // A user signed in, another way than the link, has the server they signed
+  // in to: a check finishing later would select another one without their
+  // token. The same once the screen is gone.
+  useEffect(() => {
+    if (user) dropPendingConnect();
+  }, [user]);
+  useEffect(
+    () => () => {
+      connectAttemptRef.current++;
+    },
+    [],
+  );
+
   const handleConnect = useCallback(
-    async (url: string, headers?: CustomHeader[]) => {
+    async (
+      url: string,
+      headers?: CustomHeader[],
+      typedFirst?: boolean,
+    ): Promise<CheckedServer | undefined> => {
+      const attempt = ++connectAttemptRef.current;
+      const isCurrent = () => attempt === connectAttemptRef.current;
       setLoadingServerCheck(true);
       try {
         const result = await checkJellyfinServer(
           url.trim().replace(/\/$/, ""),
           headers,
+          undefined,
+          { isWanted: isCurrent, typedFirst },
         );
+        if (!isCurrent()) return;
         if (!result) {
           Alert.alert(
             t("login.connection_failed"),
@@ -216,6 +233,8 @@ export const TVLogin: React.FC = () => {
         }
         setServerName(result.name);
         await setServer({ address: result.url });
+        // A later link may have come in meanwhile.
+        if (!isCurrent()) return;
 
         // Update server list and get the new server data
         refreshServers();
@@ -229,7 +248,9 @@ export const TVLogin: React.FC = () => {
           setSelectedTVServer({ address: result.url, name: result.name });
           setCurrentScreen("user-selection");
         }
+        return result;
       } catch (error) {
+        if (!isCurrent()) return;
         if (error instanceof ServerTooOldError) {
           Alert.alert(
             t("login.too_old_server_text"),
@@ -237,9 +258,16 @@ export const TVLogin: React.FC = () => {
           );
           return;
         }
+        if (error instanceof HttpNotTriedError) {
+          Alert.alert(
+            t("login.connection_failed"),
+            t("login.https_answered_http_not_tried"),
+          );
+          return;
+        }
         if (__DEV__) console.error("[TVLogin] Error in handleConnect:", error);
       } finally {
-        setLoadingServerCheck(false);
+        if (isCurrent()) setLoadingServerCheck(false);
       }
     },
     [setServer, setSelectedTVServer],
@@ -264,7 +292,7 @@ export const TVLogin: React.FC = () => {
 
   // Handle deleting a server
   const handleDeleteServer = async (server: SavedServer) => {
-    await removeServerFromList(server.address);
+    await removeSavedServer(server.address);
     refreshServers();
     // If we deleted the currently selected server, clear it
     if (selectedTVServer?.address === server.address) {
@@ -436,6 +464,30 @@ export const TVLogin: React.FC = () => {
     }
   };
 
+  // A login link connects as the server form does, and shows on it. Whatever
+  // was open for the server selected before is left behind: a password or a
+  // code meant for that one must not reach the link's.
+  useLoginLink({
+    connect: ({ server }) => {
+      startRef.current++;
+      setQuickConnectCode(null);
+      setQuickConnectServerIdPending(false);
+      setQuickConnectSave(null);
+      setQuickConnectSaveAsked(false);
+      setShowSaveModal(false);
+      setPendingLogin(null);
+      setPinModalVisible(false);
+      setPasswordModalVisible(false);
+      setSelectedAccount(null);
+      setCurrentServer(null);
+      removeServer();
+      setLinkForm(({ key }) => ({ server, key: key + 1 }));
+      setCurrentScreen("add-server");
+      return handleConnect(server, undefined, true);
+    },
+    signIn: performLogin,
+  });
+
   const handleSaveAccountConfirm = async (
     securityType: AccountSecurityType,
     pinCode?: string,
@@ -495,21 +547,26 @@ export const TVLogin: React.FC = () => {
         setQuickConnectSave(null);
         return;
       }
-      setQuickConnectCode(code);
       setQuickConnectServerId(undefined);
+      setQuickConnectServerIdPending(true);
+      setQuickConnectCode(code);
       setCurrentScreen("qr-code-display");
-      // Best effort, once the code is up: without the id the phone only skips
-      // its server check.
-      if (api)
-        getSystemApi(api)
-          .getPublicSystemInfo()
-          .then(
-            ({ data }) => {
-              if (start === startRef.current)
-                setQuickConnectServerId(data.Id ?? undefined);
-            },
-            () => {},
-          );
+      // Best effort: the QR code encodes the id, so the card spins until it
+      // is in instead of flashing a QR code that then changes. Without the
+      // id the phone only skips its server check.
+      if (!api) {
+        setQuickConnectServerIdPending(false);
+        return;
+      }
+      void getSystemApi(api)
+        .getPublicSystemInfo({ timeout: QUICK_CONNECT_REQUEST_TIMEOUT_MS })
+        .then(({ data }) => data?.Id ?? undefined)
+        .catch(() => undefined)
+        .then((serverId) => {
+          if (start !== startRef.current) return;
+          setQuickConnectServerId(serverId);
+          setQuickConnectServerIdPending(false);
+        });
     } catch (error) {
       if (start !== startRef.current) return;
       // Jellyfin refuses to start one with a 401 while it is turned off.
@@ -567,7 +624,10 @@ export const TVLogin: React.FC = () => {
         return (
           <TVServerSelectionScreen
             onServerSelect={handleServerSelect}
-            onAddServer={() => setCurrentScreen("add-server")}
+            onAddServer={() => {
+              setLinkForm(({ key }) => ({ server: "", key }));
+              setCurrentScreen("add-server");
+            }}
             onDeleteServer={handleDeleteServer}
             disabled={isAnyModalOpen}
           />
@@ -595,8 +655,14 @@ export const TVLogin: React.FC = () => {
       case "add-server":
         return (
           <TVAddServerForm
+            key={linkForm.key}
+            initialServerURL={linkForm.server}
             onConnect={handleConnect}
-            onBack={() => setCurrentScreen("server-selection")}
+            onBack={() => {
+              // A check still running no longer counts, nor does its link.
+              dropPendingConnect();
+              setCurrentScreen("server-selection");
+            }}
             loading={loadingServerCheck}
             disabled={isAnyModalOpen}
           />
@@ -612,6 +678,7 @@ export const TVLogin: React.FC = () => {
             serverUrl={api.basePath}
             code={quickConnectCode}
             serverId={quickConnectServerId}
+            qrPending={quickConnectServerIdPending}
             serverName={serverName}
             status={quickConnectStatus}
             onNewCode={() => {
@@ -623,6 +690,7 @@ export const TVLogin: React.FC = () => {
               startRef.current++;
               stopQuickConnectPolling();
               setQuickConnectCode(null);
+              setQuickConnectServerIdPending(false);
               // The protection was chosen for this code, not for whatever
               // sign-in comes next.
               setQuickConnectSave(null);

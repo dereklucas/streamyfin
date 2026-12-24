@@ -7,10 +7,11 @@ import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { useSegments } from "expo-router";
 import { useAtomValue } from "jotai";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions } from "react-native";
 import { hasNativeContextMenu } from "@/components/common/NativeContextMenu";
+import { MAX_IMAGE_SIDE_PX } from "@/constants/Images";
 import useRouter from "@/hooks/useAppRouter";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useHeadersForUrl } from "@/hooks/useHeadersForUrl";
@@ -30,11 +31,9 @@ import {
   type HomeHeroSection,
   useSettings,
 } from "@/utils/atoms/settings";
+import { episodeCode } from "@/utils/episodeLabel";
 import { heroCardMaxFontScale } from "@/utils/heroCardFontScale";
-import { getBackdropUrl } from "@/utils/jellyfin/image/getBackdropUrl";
-import { getLogoImageUrlById } from "@/utils/jellyfin/image/getLogoImageUrlById";
-import { getParentBackdropImageUrl } from "@/utils/jellyfin/image/getParentBackdropImageUrl";
-import { getPrimaryImageUrl } from "@/utils/jellyfin/image/getPrimaryImageUrl";
+import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
 import { runtimeTicksToMinutes } from "@/utils/time";
 import { getItemNavigation } from "../common/TouchableItemRouter";
@@ -42,22 +41,28 @@ import { getItemNavigation } from "../common/TouchableItemRouter";
 // Space the native view reserves under the cards for the page dots.
 const DOTS_AREA = 24;
 
+/** Tallest hero card layout height, in points. */
+const HERO_MAX_CARD_HEIGHT = 440;
+
 /**
  * Card geometry for the current window width. Derived per render rather than
- * once at import: on iPad the width changes with rotation and Split View.
+ * once at import: on iPad and foldables the width changes with rotation,
+ * Split View, and unfolding.
  */
 const heroMetrics = (windowWidth: number) => {
   // Matches the 36pt page margin inside the native view.
   const cardWidth = Math.max(windowWidth - 72, 1);
-  const cardHeight = Math.round(Math.min(cardWidth * 1.15, 440));
-  return {
-    cardHeight,
-    // The backdrop covers the whole card, which on a phone is taller than
-    // 16:9: the request has to carry both sides, in physical pixels.
-    backdropWidth: toImagePixels(cardWidth),
-    backdropHeight: toImagePixels(cardHeight),
-  };
+  const cardHeight = Math.round(
+    Math.min(cardWidth * 1.15, HERO_MAX_CARD_HEIGHT),
+  );
+  return { cardHeight };
 };
+
+/** Height of the title logo in the native card's info panel, in points. */
+const HERO_LOGO_HEIGHT = 32;
+
+/** Width of the poster in the native card's info panel, in points. */
+const HERO_POSTER_WIDTH = 62;
 
 const IMAGE_TYPES = ["Primary", "Backdrop", "Logo", "Thumb"] as const;
 
@@ -214,69 +219,38 @@ const mediaTypeOf = (item: BaseItemDto): HomeHeroMediaType =>
 
 const buildSubtitle = (item: BaseItemDto): string | null => {
   if (item.Type === "Episode") {
-    const season = item.ParentIndexNumber;
-    const episode = item.IndexNumber;
-    const code =
-      season != null && episode != null ? `S${season}E${episode}` : null;
-    if (code && item.Name) return `${code} · ${item.Name}`;
-    return item.Name || code;
+    return [episodeCode(item), item.Name].filter(Boolean).join(" · ") || null;
   }
   if (item.Type === "Season") return item.Name || null;
   return null;
 };
 
-const buildBackdropUrl = (
-  api: Api,
-  item: BaseItemDto,
-  width: number,
-  height: number,
-): string | null => {
+const buildBackdropUrl = (api: Api, item: BaseItemDto): string | null => {
+  // Independent of the window width, so `backdropUrl` stays identical across
+  // resizes and the HTTP and native caches stay warm.
+  const size = {
+    width: MAX_IMAGE_SIDE_PX,
+    height: toImagePixels(HERO_MAX_CARD_HEIGHT),
+    pixels: true,
+  };
   // Episodes/seasons: prefer the series backdrop over the episode still.
   if (
     isTvChild(item) &&
     item.ParentBackdropItemId &&
     item.ParentBackdropImageTags?.length
   ) {
-    return getParentBackdropImageUrl({
-      api,
-      item,
-      quality: 80,
-      width,
-      height,
-    });
+    return getItemImageUrl(api, item, "parentBackdrop", size);
   }
-  return getBackdropUrl({ api, item, quality: 80, width, height });
+  return getItemImageUrl(api, item, "backdrop", size);
 };
 
-const buildLogoUrl = (api: Api, item: BaseItemDto): string | null => {
-  // Handles the item's own logo and the Episode → parent logo case.
-  const own = getLogoImageUrlById({ api, item, height: 120 });
-  if (own) return own;
-  // Seasons carry the series logo only through the Parent* fields.
-  if (item.ParentLogoItemId && item.ParentLogoImageTag) {
-    const params = new URLSearchParams({
-      tag: item.ParentLogoImageTag,
-      quality: "90",
-      fillHeight: "120",
-    });
-    return `${api.basePath}/Items/${item.ParentLogoItemId}/Images/Logo?${params.toString()}`;
-  }
-  return null;
-};
+const buildLogoUrl = (api: Api, item: BaseItemDto): string | null =>
+  getItemImageUrl(api, item, "logo", { height: HERO_LOGO_HEIGHT });
 
-const buildPosterUrl = (api: Api, item: BaseItemDto): string | null => {
-  // An episode's Primary is a 16:9 still that crops badly in the portrait
-  // thumb slot; use the series poster instead.
-  if (item.Type === "Episode" && item.SeriesId && item.SeriesPrimaryImageTag) {
-    const params = new URLSearchParams({
-      tag: item.SeriesPrimaryImageTag,
-      quality: "90",
-      fillWidth: "240",
-    });
-    return `${api.basePath}/Items/${item.SeriesId}/Images/Primary?${params.toString()}`;
-  }
-  return getPrimaryImageUrl({ api, item, width: 240 });
-};
+// An episode's Primary is a 16:9 still that crops badly in the portrait thumb
+// slot; the `poster` kind picks the series poster instead.
+const buildPosterUrl = (api: Api, item: BaseItemDto): string | null =>
+  getItemImageUrl(api, item, "poster", { width: HERO_POSTER_WIDTH });
 
 const buildBadges = (item: BaseItemDto): string[] => {
   const badges: string[] = [];
@@ -373,7 +347,7 @@ export const HomeHeroCarousel = () => {
     };
   }, [hiddenSections, hiddenMediaTypes]);
 
-  const { data: entries } = useQuery({
+  const { data: entries, isLoading } = useQuery({
     queryKey: [
       "home",
       "heroCarousel",
@@ -560,12 +534,7 @@ export const HomeHeroCarousel = () => {
       overview: item.Overview || "",
       label: t(SECTION_LABEL_KEYS[section]),
       labelIcon: SECTION_ICONS[section],
-      backdropUrl: buildBackdropUrl(
-        api,
-        item,
-        metrics.backdropWidth,
-        metrics.backdropHeight,
-      ),
+      backdropUrl: buildBackdropUrl(api, item),
       logoUrl: buildLogoUrl(api, item),
       posterUrl: buildPosterUrl(api, item),
       badges: buildBadges(item),
@@ -577,14 +546,7 @@ export const HomeHeroCarousel = () => {
         ? (menuActionsFor(item.Id!) ?? [])
         : [],
     }));
-  }, [
-    api,
-    entries,
-    t,
-    metrics.backdropWidth,
-    metrics.backdropHeight,
-    menuActionsFor,
-  ]);
+  }, [api, entries, t, menuActionsFor]);
 
   const onMenuAction = useCallback(
     (event: { nativeEvent: HeroCarouselMenuActionEvent }) =>
@@ -684,15 +646,26 @@ export const HomeHeroCarousel = () => {
   // the way back) stays reachable over the empty-state skeleton.
   const hasActiveFilters =
     (hiddenSections?.length ?? 0) > 0 || (hiddenMediaTypes?.length ?? 0) > 0;
+  // Once the menu has had a reason to show, it stays: a filter change loads a
+  // new query, and the menu is the way to undo it.
+  const hasOfferedFilters = useRef(false);
+  useEffect(() => {
+    if (entries !== undefined || hasActiveFilters) {
+      hasOfferedFilters.current = true;
+    }
+  }, [entries, hasActiveFilters]);
+  const showFiltersWhileLoading = hasActiveFilters || hasOfferedFilters.current;
   if (!isHeroCarouselAvailable() || !showHeroCarousel) return null;
-  if (items.length === 0 && !hasActiveFilters) return null;
+  if (!isLoading && items.length === 0 && !hasActiveFilters) return null;
 
   return (
     <>
       <HeroCarouselView
         items={items}
         imageHeaders={imageHeaders}
-        filterSections={filterSections}
+        filterSections={
+          isLoading && !showFiltersWhileLoading ? [] : filterSections
+        }
         filterLabel={t("home.hero.filter")}
         maxFontScale={heroCardMaxFontScale(windowWidth)}
         onItemPress={handleItemPress}

@@ -21,7 +21,6 @@ jest.mock("react-i18next", () => ({
     i18n: { language: "en" },
   }),
 }));
-jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
 jest.mock("@/providers/JellyfinProvider", () => {
   const { atom } = jest.requireActual("jotai");
   const { makeApi } = jest.requireActual("@/test-utils/jellyfinApi");
@@ -35,6 +34,7 @@ jest.mock("@/utils/atoms/settings", () => ({
       autoBitrateTtlMinutes: 60,
       autoBitrateInNetworkMin: 140_000_000,
       autoBitrateAdapt: true,
+      neverTranscodeAtMax: false,
     },
     updateSettings: mockUpdateSettings,
     pluginSettings: mockPluginSettings,
@@ -46,20 +46,27 @@ jest.mock("@/utils/jellyfin/bitrateTest", () => ({
   ensureNetworkKnown: async () => {
     mockNetworkKnown = true;
   },
+  // No measure made elsewhere while these settings are open.
+  onDetectionChanged: () => () => {},
 }));
 // Each dropdown lists its choices under its title, in the order it offers
-// them.
+// them, and says whether it opens.
 jest.mock("@/components/PlatformDropdown", () => {
   const { Text, View } = jest.requireActual("react-native");
   return {
     PlatformDropdown: ({
       groups,
       title,
+      disabled,
     }: {
       groups: OptionGroup[];
       title: string;
+      disabled?: boolean;
     }) => (
-      <View testID={`dropdown-${title}`}>
+      <View
+        testID={`dropdown-${title}`}
+        accessibilityState={{ disabled: disabled === true }}
+      >
         {groups.flatMap((group) =>
           group.options.map((option) =>
             option.type === "radio" ? (
@@ -74,21 +81,43 @@ jest.mock("@/components/PlatformDropdown", () => {
   };
 });
 
-test("lock adapting Auto during playback when the admin locked it", async () => {
-  mockPluginSettings = { autoBitrateAdapt: { locked: true } };
-  await render(<QualitySettings />);
+// The group's switches, in its order.
+describe.each([
+  ["neverTranscodeAtMax", 0, false],
+  ["autoBitrateAdapt", 1, true],
+] as const)("the %s switch", (key, position, initial) => {
+  const rendered = async () => {
+    await render(<QualitySettings />);
+    return screen.getAllByRole("switch")[position];
+  };
 
-  expect(screen.getByRole("switch").props.disabled).toBe(true);
+  test("is locked when the admin locked it", async () => {
+    mockPluginSettings = { [key]: { locked: true } };
+    await rendered();
+
+    expect(
+      screen
+        .getAllByRole("switch")
+        .map((toggle) => toggle.props.disabled === true),
+    ).toEqual([position === 0, position === 1]);
+  });
+
+  test("stores what it is turned to", async () => {
+    const toggle = await rendered();
+    expect(toggle.props.value).toBe(initial);
+
+    fireEvent(toggle, "valueChange", !initial);
+
+    expect(mockUpdateSettings).toHaveBeenCalledWith({ [key]: !initial });
+  });
 });
 
-test("turn off adapting Auto during playback", async () => {
+test("say what never transcoding at Max does", async () => {
   await render(<QualitySettings />);
-  const toggle = screen.getByRole("switch");
-  expect(toggle.props.value).toBe(true);
 
-  fireEvent(toggle, "valueChange", false);
-
-  expect(mockUpdateSettings).toHaveBeenCalledWith({ autoBitrateAdapt: false });
+  expect(
+    screen.getByText("home.settings.quality.never_transcode_at_max_hint"),
+  ).toBeTruthy();
 });
 
 const choicesOf = (title: string) =>
@@ -208,6 +237,32 @@ describe("the Auto settings of the quality group", () => {
 
 // Moved out of the "Other" group: everything that decides the bitrate is in
 // one place, as on TV.
+describe("a list the admin locked", () => {
+  const lists = [
+    ["defaultBitrate", "home.settings.other.default_quality"],
+    ["autoBitrateRatio", "home.settings.quality.share"],
+    ["autoBitrateTtlMinutes", "home.settings.quality.remeasure_after"],
+    ["autoBitrateInNetworkMin", "home.settings.quality.in_network_min"],
+  ] as const;
+
+  test.each(lists)(
+    "%s does not open, and the others do",
+    async (key, title) => {
+      mockPluginSettings = { [key]: { locked: true } };
+      await render(<QualitySettings />);
+
+      const closed = lists
+        .map(([, list]) => list)
+        .filter(
+          (list) =>
+            screen.getByTestId(`dropdown-${list}`).props.accessibilityState
+              .disabled,
+        );
+      expect(closed).toEqual([title]);
+    },
+  );
+});
+
 describe("the default quality setting", () => {
   test("offers Auto first, under its name in the app language", async () => {
     await render(<QualitySettings />);

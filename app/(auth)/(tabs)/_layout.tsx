@@ -1,21 +1,31 @@
-import { Redirect, Stack, useSegments } from "expo-router";
+import { Stack, useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useCallback, useEffect, useMemo } from "react";
+import { useAtomValue } from "jotai";
+import { selectAtom } from "jotai/utils";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, View } from "react-native";
 import { SystemBars } from "react-native-edge-to-edge";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
+import { TabsIndexGate } from "@/components/TabsIndexGate";
 import type { TVNavBarTab } from "@/components/tv/TVNavBar";
 import { TVNavBar } from "@/components/tv/TVNavBar";
 import { Colors } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
+import { NativeTabContentContext } from "@/hooks/useSafeAreaInsets";
 import {
   isAtTabRoot,
   isTabRoute,
   useTVHomeBackHandler,
   useTVTabRootBackHandler,
 } from "@/hooks/useTVBackHandler";
-import { useSettings } from "@/utils/atoms/settings";
+import { effectiveSettingsAtom } from "@/utils/atoms/settings";
 import { eventBus } from "@/utils/eventBus";
 import {
   isTVTabGone,
@@ -47,8 +57,6 @@ export const unstable_settings = {
   screenErrorBoundary: RouteErrorBoundary,
 };
 
-const IS_ANDROID_TV = Platform.isTV && Platform.OS === "android";
-
 function TVTabLayout() {
   const { t } = useTranslation();
   const segments = useSegments();
@@ -56,8 +64,7 @@ function TVTabLayout() {
 
   const currentTab = segments.find(isTabRoute);
   const atTabRoot = isAtTabRoot(segments);
-  const { settings } = useSettings();
-  const watchlists = showsWatchlists(settings);
+  const watchlists = useAtomValue(watchlistsShownAtom);
 
   const tabs: TVNavBarTab[] = useMemo(() => {
     const labels: Record<TVTabGroup, string> = {
@@ -71,7 +78,14 @@ function TVTabLayout() {
     return tvTabGroups(watchlists).map((key) => ({ key, label: labels[key] }));
   }, [t, watchlists]);
 
-  const activeTabKey = currentTab ?? "(home)";
+  // A modal route sits outside the tab groups, so no segment names a tab while
+  // one is open. Falling back to Home moved the bar's preferred focus there and
+  // back, taking the focus off the control that opened the modal.
+  const lastTab = useRef<string>("(home)");
+  useLayoutEffect(() => {
+    if (currentTab) lastTab.current = currentTab;
+  }, [currentTab]);
+  const activeTabKey = currentTab ?? lastTab.current;
 
   const handleTabChange = useCallback(
     (key: string) => {
@@ -117,24 +131,17 @@ function TVTabLayout() {
   );
 }
 
-export default function TabLayout() {
-  const { t } = useTranslation();
-  const segments = useSegments();
-
-  // Must be called before any conditional return (rules of hooks)
+// Keeps the Menu key's interception in step with the route. It reads the
+// segments, which change on every navigation, so it is a component of its own
+// and the layout above it does not re-render with them.
+function TVHomeBackHandler() {
   useTVHomeBackHandler();
-  const { settings } = useSettings();
-  const watchlists = showsWatchlists(settings);
+  return null;
+}
 
-  // "/" lands on this group's index route, and native tabs render only their
-  // tabs: the app launched on a black screen. Send it to Home from here.
-  if (segments.at(-1) === "(tabs)") {
-    return <Redirect href='/(auth)/(tabs)/(home)' />;
-  }
-
-  if (IS_ANDROID_TV) {
-    return <TVTabLayout />;
-  }
+function NativeTabsLayout() {
+  const { t } = useTranslation();
+  const watchlists = useAtomValue(watchlistsShownAtom);
 
   return (
     <View style={{ flex: 1 }}>
@@ -142,7 +149,7 @@ export default function TabLayout() {
       <NativeTabs
         sidebarAdaptable={false}
         backgroundColor='#121212'
-        tintColor={Platform.isTV ? "#FFFFFF" : Colors.primary}
+        tintColor={Platform.isTV ? undefined : Colors.primary}
         indicatorColor='#392c3b'
       >
         <NativeTabs.Trigger
@@ -200,7 +207,9 @@ export default function TabLayout() {
           </NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf='list.star' />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name='(libraries)'>
+        {/* tvOS can reselect Library while a row opens, popping its new page back to root.
+            See https://docs.expo.dev/router/advanced/native-tabs/#dismiss-behavior. */}
+        <NativeTabs.Trigger name='(libraries)' disablePopToTop={Platform.isTV}>
           <NativeTabs.Trigger.Label>
             {t("tabs.library")}
           </NativeTabs.Trigger.Label>
@@ -211,7 +220,11 @@ export default function TabLayout() {
         </NativeTabs.Trigger>
         {/* Favorites, watchlists, downloads, custom links, sessions and
             settings: the phone bar keeps four tabs, the rest is in this menu. */}
-        <NativeTabs.Trigger name='(more)' hidden={Platform.isTV}>
+        <NativeTabs.Trigger
+          name='(more)'
+          hidden={Platform.isTV}
+          testID='more-tab'
+        >
           <NativeTabs.Trigger.Label>{t("tabs.more")}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon
             sf='ellipsis'
@@ -232,5 +245,26 @@ export default function TabLayout() {
       <MiniPlayerBar />
       <MusicPlaybackEngine />
     </View>
+  );
+}
+
+// Only the two settings that build the tab set: a plugin refresh touching any
+// other setting must not knock the tab bar into a re-render.
+const watchlistsShownAtom = selectAtom(effectiveSettingsAtom, showsWatchlists);
+
+// Covered by components/TabsIndexGate.test.tsx and components/TabsIndexGate.perf-test.tsx.
+export default function TabLayout() {
+  const isAndroidTV = Platform.isTV && Platform.OS === "android";
+  return (
+    <TabsIndexGate>
+      <TVHomeBackHandler />
+      {isAndroidTV ? (
+        <TVTabLayout />
+      ) : (
+        <NativeTabContentContext.Provider value>
+          <NativeTabsLayout />
+        </NativeTabContentContext.Provider>
+      )}
+    </TabsIndexGate>
   );
 }

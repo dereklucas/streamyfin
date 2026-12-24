@@ -19,7 +19,6 @@ import {
   type ScrollViewInstance,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { HeaderButton } from "@/components/common/HeaderButton";
 import { HeaderIcon } from "@/components/common/HeaderIcon";
@@ -37,6 +36,7 @@ import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useRefreshLibraryOnFocus } from "@/hooks/useRefreshLibraryOnFocus";
 import { useRemapHiddenLibraries } from "@/hooks/useRemapHiddenLibraries";
 import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybackProgressCache";
+import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { fetchUpcomingEpisodes } from "@/hooks/useUpcomingEpisodes";
 import { useDownload } from "@/providers/DownloadProvider";
 import { useIntroSheet } from "@/providers/IntroSheetProvider";
@@ -75,6 +75,9 @@ type MediaListSectionType = {
 };
 
 type Section = InfiniteScrollingCollectionListSection | MediaListSectionType;
+
+const sectionKey = (queryKey: (string | undefined | null)[]) =>
+  queryKey.join("-");
 
 const HomeMobile = () => {
   const router = useRouter();
@@ -166,11 +169,11 @@ const HomeMobile = () => {
   const segments = useSegments();
   useEffect(() => {
     const unsubscribe = eventBus.on("scrollToTop", () => {
+      // On iOS the native tab scrolls to the top itself. That is a negative
+      // offset, below the header, and scrollTo would clamp it to 0.
+      if (Platform.OS === "ios") return;
       if ((segments as string[])[2] === "(home)")
-        scrollRef.current?.scrollTo({
-          y: Platform.isTV ? -152 : -100,
-          animated: true,
-        });
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
     });
 
     return () => {
@@ -468,7 +471,7 @@ const HomeMobile = () => {
   const highPrioritySectionKeys = useMemo(() => {
     return sections
       .filter((s) => s.priority === 1)
-      .map((s) => s.queryKey.join("-"));
+      .map((s) => sectionKey(s.queryKey));
   }, [sections]);
 
   const allHighPriorityLoaded = useMemo(() => {
@@ -477,8 +480,11 @@ const HomeMobile = () => {
 
   const markSectionLoaded = useCallback(
     (queryKey: (string | undefined | null)[]) => {
-      const key = queryKey.join("-");
-      setLoadedSections((prev) => new Set(prev).add(key));
+      const key = sectionKey(queryKey);
+      setLoadedSections((prev) => {
+        if (prev.has(key)) return prev;
+        return new Set(prev).add(key);
+      });
     },
     [],
   );
@@ -637,7 +643,10 @@ const HomeMobile = () => {
                 }
               : undefined;
             return (
-              <View key={index} className='flex flex-col space-y-4'>
+              <View
+                key={sectionKey(section.queryKey)}
+                className='flex flex-col space-y-4'
+              >
                 <InfiniteScrollingCollectionList
                   title={section.title}
                   queryKey={section.queryKey}
@@ -660,7 +669,10 @@ const HomeMobile = () => {
           }
           if (section.type === "MediaListSection") {
             return (
-              <View key={index} className='flex flex-col space-y-4'>
+              <View
+                key={sectionKey(section.queryKey)}
+                className='flex flex-col space-y-4'
+              >
                 <MediaListSection
                   queryKey={section.queryKey}
                   queryFn={section.queryFn}

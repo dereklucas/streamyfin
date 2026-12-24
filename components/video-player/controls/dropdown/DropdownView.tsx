@@ -30,6 +30,9 @@ import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
 import { playerQualityOptions } from "@/utils/bitrate";
 import { resolveRouteTrackIndexes } from "@/utils/directPlayer/routeTrackIndexes";
+import { subtitleDelayQuery } from "@/utils/directPlayer/subtitleDelayParam";
+import { listedMediaSource } from "@/utils/downloads/listedMediaSource";
+import { listedSubtitleIndex } from "@/utils/jellyfin/subtitleUtils";
 import { usePlayerContext } from "../contexts/PlayerContext";
 import { useVideoContext } from "../contexts/VideoContext";
 import { PlaybackSpeedScope } from "../utils/playback-speed-settings";
@@ -226,7 +229,7 @@ const DropdownView = ({
   onToggleTechnicalInfo,
   onOpenSubtitleScale,
 }: DropdownViewProps) => {
-  const { subtitleTracks, audioTracks } = useVideoContext();
+  const { subtitleTracks, audioTracks, getSubtitleDelay } = useVideoContext();
   const { item, mediaSource, downloadedItem } = usePlayerContext();
   const { settings, pluginSettings } = useSettings();
   const subtitleScaleModalRef = useRef<BottomSheetModal>(null);
@@ -250,6 +253,17 @@ const DropdownView = ({
     offline: isOffline,
     downloaded: downloadedItem?.userData,
   });
+  // The pick as in effect. The route keeps one the menu does not list (a forced
+  // original cannot draw it, or a download never got its file), and a quality
+  // change below carries it over.
+  const menuSource =
+    isOffline && downloadedItem?.mediaSource
+      ? listedMediaSource(downloadedItem)
+      : mediaSource;
+  const listedSubtitle = listedSubtitleIndex(
+    menuSource?.MediaStreams,
+    selected.subtitleIndex,
+  );
 
   // Use ref to track playbackPosition without causing re-renders
   const playbackPositionRef = useRef(playbackPosition);
@@ -270,10 +284,11 @@ const DropdownView = ({
         mediaSourceId: mediaSourceIdRef.current ?? "",
         bitrateValue: bitrate.toString(),
         playbackPosition: playbackPositionRef.current,
+        ...subtitleDelayQuery(getSubtitleDelay?.() ?? subtitleDelay),
       }).toString();
       router.replace(`player/direct-player?${queryParams}` as any);
     },
-    [audioIndex, subtitleIndex, router],
+    [audioIndex, subtitleIndex, getSubtitleDelay, subtitleDelay, router],
   );
 
   // Create stable identifiers for tracks
@@ -337,7 +352,7 @@ const DropdownView = ({
           type: "radio" as const,
           label: sub.name,
           value: sub.index.toString(),
-          selected: selected.subtitleIndex === sub.index,
+          selected: listedSubtitle === sub.index,
           onPress: () => sub.setTrack(),
         })),
       });
@@ -425,7 +440,7 @@ const DropdownView = ({
     changeBitrate,
     subtitleTracksKey,
     audioTracksKey,
-    selected.subtitleIndex,
+    listedSubtitle,
     selected.audioIndex,
     settings.subtitleSize,
     pluginSettings?.subtitleSize?.locked,

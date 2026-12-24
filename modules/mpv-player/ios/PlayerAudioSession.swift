@@ -22,23 +22,50 @@ final class PlayerAudioSession {
 	static let shared = PlayerAudioSession()
 
 	private let queue = DispatchQueue(label: "streamyfin.player.audio-session", qos: .userInitiated)
+	// Getters wait on the audio server too: on a queue of their own, a slow read
+	// never delays the changes playback waits for.
+	private let reads = DispatchQueue(label: "streamyfin.player.audio-session.reads", qos: .userInitiated)
+
+	/// What plays, which sets the session's mode (`mode(for:)`).
+	enum Purpose { case video, music, spokenAudio }
 
 	private init() {}
 
-	/// Applies the playback category and activates the session. `completion`
-	/// runs on the main thread afterwards, whether or not the session took it.
-	func activate(completion: (() -> Void)? = nil) {
+	/// Applies the playback category for `purpose` and activates the session.
+	/// `completion` runs on the main thread afterwards, whether or not the
+	/// session took it.
+	func activate(for purpose: Purpose = .video, completion: (() -> Void)? = nil) {
 		queue.async {
+			// AVAudioSession is iOS and tvOS only; the standalone checks build this file on macOS for its queues.
+			#if !os(macOS)
 			let session = AVAudioSession.sharedInstance()
 			do {
-				try session.setCategory(.playback, mode: .moviePlayback, policy: .longFormAudio, options: [])
+				try session.setCategory(.playback, mode: Self.mode(for: purpose), policy: .longFormAudio, options: [])
 				try session.setActive(true)
 			} catch {
 				print("Failed to configure audio session: \(error)")
 			}
+			#endif
 			if let completion {
 				DispatchQueue.main.async(execute: completion)
 			}
+		}
+	}
+
+	#if !os(macOS)
+	private static func mode(for purpose: Purpose) -> AVAudioSession.Mode {
+		switch purpose {
+		case .video:
+			// The movie mode turns on signal processing that all but cancels the
+			// volume on wired headphones: the system volume moves and the sound
+			// hardly does (EarPods, iOS 27.2.1). tvOS was not tested and keeps it.
+			#if os(tvOS)
+			return .moviePlayback
+			#else
+			return .default
+			#endif
+		case .music: return .default
+		case .spokenAudio: return .spokenAudio
 		}
 	}
 
@@ -50,6 +77,25 @@ final class PlayerAudioSession {
 			let session = AVAudioSession.sharedInstance()
 			try? session.setActive(false, options: .notifyOthersOnDeactivation)
 			try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+		}
+	}
+
+	/// The name of the AirPlay output in the current route, nil without one:
+	/// `currentRoute` is a call to the audio server like the setters. `completion`
+	/// runs on the main thread.
+	func airPlayOutputName(completion: @escaping (String?) -> Void) {
+		read({
+			AVAudioSession.sharedInstance().currentRoute.outputs.first { $0.portType == .airPlay }?.portName
+		}, completion: completion)
+	}
+	#endif
+
+	/// Runs a getter of the session off the main thread, and hands its answer to
+	/// `completion` on the main thread.
+	func read<Value>(_ value: @escaping () -> Value, completion: @escaping (Value) -> Void) {
+		reads.async {
+			let answer = value()
+			DispatchQueue.main.async { completion(answer) }
 		}
 	}
 

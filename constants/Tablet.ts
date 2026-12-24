@@ -25,3 +25,13 @@ export const TABLET_PLAY_ROW_MAX_WIDTH = 420;
 
 /** How much of an overview shows before "Show more" on a tablet. */
 export const TABLET_OVERVIEW_CHARACTER_LIMIT = 600;
+
+/**
+ * How much larger than on a phone the cards of a horizontal row are on a
+ * tablet. At the phone's size a 13" iPad drew eleven small posters to a row,
+ * each smaller than the same poster in a grid.
+ */
+export const TABLET_CARD_SCALE = 1.4;
+
+/** How much larger the text on a card is on a tablet. */
+export const TABLET_CARD_TEXT_SCALE = 1.15;

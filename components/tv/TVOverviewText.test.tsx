@@ -41,6 +41,11 @@ jest.mock(
   "@/providers/InactivityProvider",
   () => jest.requireActual("@/test-utils/stubModules").inactivityModule,
 );
+// Jest's own window is a tablet's, where an overview shows in full.
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
+}));
 
 // The renderer has no native View to receive the focus guide commands.
 const RN = jest.requireActual("react-native");

@@ -1,0 +1,13 @@
+diff --git a/ios/ExpoQuickActions.podspec b/ios/ExpoQuickActions.podspec
+index 5c951eb9cc67ad245b477b3441652ffa762ba75d..2c7560c9a023408440ae28feb6a707a06b0b9550 100644
+--- a/ios/ExpoQuickActions.podspec
++++ b/ios/ExpoQuickActions.podspec
+@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
+   s.license        = package['license']
+   s.author         = package['author']
+   s.homepage       = package['homepage']
+-  s.platforms       = { :ios => '15.1', :tvos => '15.1'}
++  s.platforms       = { :ios => '15.1' }
+   s.source         = { git: '' }
+   s.static_framework = true
+ 

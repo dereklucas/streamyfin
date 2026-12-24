@@ -51,7 +51,7 @@ cadence meant knowing both existed, and nothing would have failed if only one ha
 | `constants/Query.ts` | The app's query client: how many times a failed query is tried again |
 | `constants/Jellyfin.ts` | The Jellyfin server itself: the product name that identifies one in its public system info, how long that info is trusted, the two ways it writes an item id, and the bracketed forms it also reads one in |
 | `constants/Upcoming.ts` | Upcoming episodes: how many are asked per request, on the screen and in the home row |
-| `constants/Tablet.ts` | The tablet layout: the window size it starts at, how tall a detail page's artwork gets, the widest a paragraph and the Play row run, how much of an overview shows, how much larger a row's cards and their text are, how wide a settings page, the sign-in form and a library's tile get |
+| `constants/Tablet.ts` | The tablet layout: the window size it starts at, how tall a detail page's artwork gets, the widest a paragraph and the Play row run, how much of an overview shows, how much larger a row's cards and their text are, how wide a settings page, the sign-in form and a library's tile get, how large the home hero's card gets |
 | `constants/Hero.ts` | The home hero cards: the largest font scale they follow on a phone, and the window width from which they follow the system's |
 | `constants/TVDiscovery.ts` | TV home screen tiles: Top Shelf and Android TV recommendations (play link lookup timeout) |
 | `constants/Recommendations.ts` | Similar item rows: how many items a detail page asks the server for, and for which kinds of item |

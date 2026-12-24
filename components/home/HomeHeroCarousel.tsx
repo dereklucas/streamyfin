@@ -36,26 +36,34 @@ import { getLogoImageUrlById } from "@/utils/jellyfin/image/getLogoImageUrlById"
 import { getParentBackdropImageUrl } from "@/utils/jellyfin/image/getParentBackdropImageUrl";
 import { getPrimaryImageUrl } from "@/utils/jellyfin/image/getPrimaryImageUrl";
 import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
-import { heroCardHeight } from "@/utils/tabletLayout";
+import { heroCardSize } from "@/utils/tabletLayout";
 import { runtimeTicksToMinutes } from "@/utils/time";
 import { getItemNavigation } from "../common/TouchableItemRouter";
 
 // Space the native view reserves under the cards for the page dots.
 const DOTS_AREA = 24;
 
+// The space the native view leaves on each side of its card (HeroLayout.pageMargin).
+const CARD_MARGIN = 36;
+
 /**
  * Card geometry for the current window width. Derived per render rather than
  * once at import: on iPad the width changes with rotation and Split View.
  */
 const heroMetrics = (windowWidth: number, windowHeight: number) => {
-  // Matches the 36pt page margin inside the native view.
-  const cardWidth = Math.max(windowWidth - 72, 1);
-  const cardHeight = heroCardHeight(
+  const fullWidth = Math.max(windowWidth - CARD_MARGIN * 2, 1);
+  const { width: cardWidth, height: cardHeight } = heroCardSize(
     { width: windowWidth, height: windowHeight },
-    cardWidth,
-    Math.round(Math.min(cardWidth * 1.15, 440)),
+    {
+      width: fullWidth,
+      height: Math.round(Math.min(fullWidth * 1.15, 440)),
+    },
   );
   return {
+    // The native view insets its card by the margin. Where the view is narrower
+    // than the window the cards beside it still show, since it doesn't clip.
+    viewWidth:
+      cardWidth < fullWidth ? cardWidth + CARD_MARGIN * 2 : ("100%" as const),
     cardHeight,
     // The backdrop covers the whole card, which on a phone is taller than
     // 16:9: the request has to carry both sides, in physical pixels.
@@ -707,7 +715,8 @@ export const HomeHeroCarousel = () => {
         onFilterToggle={handleFilterToggle}
         onMenuAction={onMenuAction}
         style={{
-          width: "100%",
+          width: metrics.viewWidth,
+          alignSelf: "center",
           height: metrics.cardHeight + DOTS_AREA,
           marginTop: 8,
         }}

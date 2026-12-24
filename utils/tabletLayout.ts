@@ -2,6 +2,8 @@ import { Platform } from "react-native";
 import {
   TABLET_HEADER_ASPECT_RATIO,
   TABLET_HEADER_MAX_HEIGHT_RATIO,
+  TABLET_HERO_MAX_HEIGHT_RATIO,
+  TABLET_HERO_MAX_WIDTH,
   TABLET_LIBRARY_TILE_MIN_WIDTH,
   TABLET_MIN_SHORT_SIDE,
 } from "@/constants/Tablet";
@@ -37,26 +39,24 @@ export const detailHeaderHeight = (
     : phoneHeight;
 
 /**
- * Height of a home hero card, in layout points. A tablet gives the backdrop as
- * much of its shape as the window has room for, and never less than
- * `phoneHeight`, the card's height on a phone.
+ * Size of a home hero card, in layout points. A phone's fills the page at
+ * `phone` size. A tablet's has the backdrop's own shape, so nothing of it is
+ * cropped, at a size that leaves room for the rows under it.
  */
-export const heroCardHeight = (
+export const heroCardSize = (
   window: WindowSize,
-  cardWidth: number,
-  phoneHeight: number,
-): number =>
-  isTabletWindow(window)
-    ? Math.max(
-        phoneHeight,
-        Math.round(
-          Math.min(
-            cardWidth / TABLET_HEADER_ASPECT_RATIO,
-            window.height * TABLET_HEADER_MAX_HEIGHT_RATIO,
-          ),
-        ),
-      )
-    : phoneHeight;
+  phone: WindowSize,
+): WindowSize => {
+  if (!isTabletWindow(window)) return phone;
+  const width = Math.round(
+    Math.min(
+      phone.width,
+      TABLET_HERO_MAX_WIDTH,
+      window.height * TABLET_HERO_MAX_HEIGHT_RATIO * TABLET_HEADER_ASPECT_RATIO,
+    ),
+  );
+  return { width, height: Math.round(width / TABLET_HEADER_ASPECT_RATIO) };
+};
 
 /**
  * The space left on each side of a centred column of at most `maxWidth`, in

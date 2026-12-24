@@ -610,8 +610,7 @@ export const Login: React.FC = () => {
                 style={{
                   width: 100,
                   height: 100,
-                  marginLeft: -23,
-                  marginBottom: -20,
+                  marginLeft: -21,
                 }}
                 source={require("@/assets/images/icon-ios-plain.png")}
               />

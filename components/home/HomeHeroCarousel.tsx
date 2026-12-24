@@ -36,6 +36,7 @@ import { getLogoImageUrlById } from "@/utils/jellyfin/image/getLogoImageUrlById"
 import { getParentBackdropImageUrl } from "@/utils/jellyfin/image/getParentBackdropImageUrl";
 import { getPrimaryImageUrl } from "@/utils/jellyfin/image/getPrimaryImageUrl";
 import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
+import { heroCardHeight } from "@/utils/tabletLayout";
 import { runtimeTicksToMinutes } from "@/utils/time";
 import { getItemNavigation } from "../common/TouchableItemRouter";
 
@@ -46,10 +47,14 @@ const DOTS_AREA = 24;
  * Card geometry for the current window width. Derived per render rather than
  * once at import: on iPad the width changes with rotation and Split View.
  */
-const heroMetrics = (windowWidth: number) => {
+const heroMetrics = (windowWidth: number, windowHeight: number) => {
   // Matches the 36pt page margin inside the native view.
   const cardWidth = Math.max(windowWidth - 72, 1);
-  const cardHeight = Math.round(Math.min(cardWidth * 1.15, 440));
+  const cardHeight = heroCardHeight(
+    { width: windowWidth, height: windowHeight },
+    cardWidth,
+    Math.round(Math.min(cardWidth * 1.15, 440)),
+  );
   return {
     cardHeight,
     // The backdrop covers the whole card, which on a phone is taller than
@@ -311,8 +316,11 @@ export const HomeHeroCarousel = () => {
   const { t } = useTranslation();
   const { settings, updateSettings, pluginSettings } = useSettings();
   const lightHapticFeedback = useHaptic("light");
-  const { width: windowWidth } = useWindowDimensions();
-  const metrics = useMemo(() => heroMetrics(windowWidth), [windowWidth]);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const metrics = useMemo(
+    () => heroMetrics(windowWidth, windowHeight),
+    [windowWidth, windowHeight],
+  );
   const segments = useSegments();
   const from = (segments as string[])[2] || "(home)";
   const imageHeaders = useHeadersForUrl(api?.basePath);

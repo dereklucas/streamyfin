@@ -14,6 +14,7 @@ import {
   Platform,
   Switch,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -30,6 +31,7 @@ import { CustomHeaderSheet } from "@/components/settings/CustomHeaderSheet";
 import { APP_NAME } from "@/constants/App";
 import { Colors } from "@/constants/Colors";
 import { QUICK_CONNECT_BROWSER_REOPEN_DELAY_MS } from "@/constants/QuickConnect";
+import { TABLET_LOGIN_MAX_WIDTH } from "@/constants/Tablet";
 import { useLoginLink } from "@/hooks/useLoginLink";
 import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import {
@@ -47,6 +49,7 @@ import {
 } from "@/utils/jellyfin/checkServer";
 import { quickConnectPairingUrl } from "@/utils/quickConnectPairing";
 import type { SavedServer } from "@/utils/secureCredentials";
+import { readableSideInset } from "@/utils/tabletLayout";
 
 // TV has no browser; its login shows a QR code for the same page instead.
 const WebBrowser = !Platform.isTV ? require("expo-web-browser") : null;
@@ -475,8 +478,17 @@ export const Login: React.FC = () => {
     setQuickConnectCode(null);
   };
 
+  // A tablet keeps the form to a column: fields as wide as an iPad look like
+  // search bars, and the button would run from edge to edge.
+  const sideInset = readableSideInset(
+    useWindowDimensions(),
+    TABLET_LOGIN_MAX_WIDTH,
+  );
+
   return (
-    <SafeAreaView style={{ flex: 1, paddingBottom: 16 }}>
+    <SafeAreaView
+      style={{ flex: 1, paddingBottom: 16, paddingHorizontal: sideInset }}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}

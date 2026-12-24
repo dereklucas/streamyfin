@@ -9,7 +9,7 @@ import { Loader } from "@/components/Loader";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import DisabledSetting from "@/components/settings/DisabledSetting";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useSettings } from "@/utils/atoms/settings";
 
@@ -17,7 +17,7 @@ export default function AppearanceHideLibrariesPage() {
   const { settings, updateSettings, pluginSettings } = useSettings();
   const user = useAtomValue(userAtom);
   const api = useAtomValue(apiAtom);
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
 
   const { t } = useTranslation();
 

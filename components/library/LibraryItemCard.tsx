@@ -23,6 +23,8 @@ import { TouchableItemRouter } from "../common/TouchableItemRouter";
 
 interface Props extends TouchableOpacityProps {
   library: BaseItemDto;
+  /** In a tablet's grid: the artwork whole, with the name under it. */
+  isTile?: boolean;
 }
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -49,7 +51,11 @@ const CARD_HEIGHT = 80;
 /** The thumbnail beside the title: the card less its `p-2`, at 2:1. */
 const THUMBNAIL_BOX = { width: 128, height: 64 };
 
-export const LibraryItemCard: React.FC<Props> = ({ library, ...props }) => {
+export const LibraryItemCard: React.FC<Props> = ({
+  library,
+  isTile = false,
+  ...props
+}) => {
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
   const { settings } = useSettings();
@@ -64,9 +70,14 @@ export const LibraryItemCard: React.FC<Props> = ({ library, ...props }) => {
         api,
         library,
         "primary",
-        isCover ? { width: windowWidth, height: CARD_HEIGHT } : THUMBNAIL_BOX,
+        !isCover
+          ? THUMBNAIL_BOX
+          : isTile
+            ? // Two tiles side by side is the largest one gets.
+              { width: windowWidth / 2, height: (windowWidth / 2) * (9 / 16) }
+            : { width: windowWidth, height: CARD_HEIGHT },
       ),
-    [api, library, isCover, windowWidth],
+    [api, library, isCover, isTile, windowWidth],
   );
 
   const itemType = useMemo(() => {
@@ -150,6 +161,36 @@ export const LibraryItemCard: React.FC<Props> = ({ library, ...props }) => {
             </Text>
           )}
         </View>
+      </TouchableItemRouter>
+    );
+  }
+
+  if (isTile && isCover) {
+    return (
+      <TouchableItemRouter item={library} className='w-full'>
+        <View
+          className='w-full aspect-video rounded-xl overflow-hidden bg-neutral-900'
+          style={{ borderCurve: "continuous" }}
+        >
+          {url && (
+            <Image
+              source={{ uri: url }}
+              style={{ width: "100%", height: "100%" }}
+              contentFit='cover'
+              cachePolicy={"memory-disk"}
+            />
+          )}
+        </View>
+        {(settings?.libraryOptions?.showTitles || !url) && (
+          <Text className='font-bold text-lg mt-2' numberOfLines={1}>
+            {library.Name}
+          </Text>
+        )}
+        {settings?.libraryOptions?.showStats && (
+          <Text className='text-sm text-neutral-400' numberOfLines={1}>
+            {itemsCount} {itemTypeName}
+          </Text>
+        )}
       </TouchableItemRouter>
     );
   }

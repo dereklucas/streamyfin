@@ -35,6 +35,7 @@ import { episodeCode } from "@/utils/episodeLabel";
 import { heroCardMaxFontScale } from "@/utils/heroCardFontScale";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
+import { heroCardHeight } from "@/utils/tabletLayout";
 import { runtimeTicksToMinutes } from "@/utils/time";
 import { getItemNavigation } from "../common/TouchableItemRouter";
 
@@ -49,11 +50,13 @@ const HERO_MAX_CARD_HEIGHT = 440;
  * once at import: on iPad and foldables the width changes with rotation,
  * Split View, and unfolding.
  */
-const heroMetrics = (windowWidth: number) => {
+const heroMetrics = (windowWidth: number, windowHeight: number) => {
   // Matches the 36pt page margin inside the native view.
   const cardWidth = Math.max(windowWidth - 72, 1);
-  const cardHeight = Math.round(
-    Math.min(cardWidth * 1.15, HERO_MAX_CARD_HEIGHT),
+  const cardHeight = heroCardHeight(
+    { width: windowWidth, height: windowHeight },
+    cardWidth,
+    Math.round(Math.min(cardWidth * 1.15, HERO_MAX_CARD_HEIGHT)),
   );
   return { cardHeight };
 };
@@ -285,8 +288,11 @@ export const HomeHeroCarousel = () => {
   const { t } = useTranslation();
   const { settings, updateSettings, pluginSettings } = useSettings();
   const lightHapticFeedback = useHaptic("light");
-  const { width: windowWidth } = useWindowDimensions();
-  const metrics = useMemo(() => heroMetrics(windowWidth), [windowWidth]);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const metrics = useMemo(
+    () => heroMetrics(windowWidth, windowHeight),
+    [windowWidth, windowHeight],
+  );
   const segments = useSegments();
   const from = (segments as string[])[2] || "(home)";
   const imageHeaders = useHeadersForUrl(api?.basePath);

@@ -2,13 +2,13 @@ import { useTranslation } from "react-i18next";
 import { Platform, ScrollView, View } from "react-native";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useIntroSheet } from "@/providers/IntroSheetProvider";
 import { storage } from "@/utils/mmkv";
 
 export default function IntroPage() {
   const { showIntro } = useIntroSheet();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const { t } = useTranslation();
 
   return (

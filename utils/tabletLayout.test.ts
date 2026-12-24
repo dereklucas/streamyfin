@@ -1,4 +1,10 @@
-import { detailHeaderHeight, isTabletWindow } from "./tabletLayout";
+import {
+  detailHeaderHeight,
+  heroCardHeight,
+  isTabletWindow,
+  libraryTileColumns,
+  readableSideInset,
+} from "./tabletLayout";
 
 const PHONE_PORTRAIT = { width: 402, height: 874 };
 const PHONE_LANDSCAPE = { width: 874, height: 402 };
@@ -36,4 +42,45 @@ describe("detailHeaderHeight", () => {
     expect(detailHeaderHeight(landscape(IPAD_13), 230)).toBe(568);
     expect(detailHeaderHeight(landscape(IPAD_11), 230)).toBe(459);
   });
+});
+
+describe("heroCardHeight", () => {
+  // The native view insets the card by 36 points on each side.
+  const height = (window: { width: number; height: number }, phone = 440) =>
+    heroCardHeight(window, window.width - 72, phone);
+
+  test("a phone keeps its own height, either way up", () => {
+    expect(height(PHONE_PORTRAIT, 380)).toBe(380);
+    expect(height(PHONE_LANDSCAPE)).toBe(440);
+  });
+
+  test("a large iPad shows more of the backdrop", () => {
+    expect(height(IPAD_13)).toBe(540);
+    expect(height(landscape(IPAD_13))).toBe(568);
+  });
+
+  test("a small one is never shorter than a phone's", () => {
+    expect(height(IPAD_11)).toBe(440);
+    expect(height(landscape(IPAD_11))).toBe(459);
+  });
+});
+
+describe("readableSideInset", () => {
+  test("centres the column on an iPad", () => {
+    expect(readableSideInset(landscape(IPAD_13), 720)).toBe(328);
+    expect(readableSideInset(IPAD_11, 720)).toBe(57);
+  });
+
+  test("adds nothing on a phone or in a window narrower than the column", () => {
+    expect(readableSideInset(PHONE_LANDSCAPE, 720)).toBe(0);
+    expect(readableSideInset({ width: 678, height: 1032 }, 720)).toBe(0);
+  });
+});
+
+test("libraryTileColumns", () => {
+  expect(libraryTileColumns(landscape(IPAD_13).width)).toBe(4);
+  expect(libraryTileColumns(landscape(IPAD_11).width)).toBe(4);
+  expect(libraryTileColumns(IPAD_13.width)).toBe(3);
+  expect(libraryTileColumns(IPAD_11.width)).toBe(2);
+  expect(libraryTileColumns(620)).toBe(2);
 });

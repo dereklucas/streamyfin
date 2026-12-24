@@ -35,3 +35,18 @@ export const TABLET_CARD_SCALE = 1.4;
 
 /** How much larger the text on a card is on a tablet. */
 export const TABLET_CARD_TEXT_SCALE = 1.15;
+
+/**
+ * The widest a page of settings or a menu runs on a tablet, in points, its own
+ * padding included.
+ */
+export const TABLET_FORM_MAX_WIDTH = 720;
+
+/** The widest the sign-in form runs on a tablet, in points. */
+export const TABLET_LOGIN_MAX_WIDTH = 480;
+
+/** How wide a library's tile is on a tablet at the least, in points. */
+export const TABLET_LIBRARY_TILE_MIN_WIDTH = 300;
+
+/** The space between two library tiles on a tablet, in points. */
+export const TABLET_LIBRARY_TILE_GAP = 20;

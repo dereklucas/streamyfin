@@ -4,11 +4,11 @@ import { Platform, ScrollView, TouchableOpacity, View } from "react-native";
 import { toast } from "sonner-native";
 import { Text } from "@/components/common/Text";
 import { PluginSettings } from "@/components/settings/PluginSettings";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useSettings } from "@/utils/atoms/settings";
 
 export default function PluginsPage() {
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const { t } = useTranslation();
   const { refreshStreamyfinPluginSettings } = useSettings();
 

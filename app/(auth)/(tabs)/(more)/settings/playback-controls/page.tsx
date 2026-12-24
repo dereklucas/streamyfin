@@ -9,10 +9,10 @@ import { PlaybackControlsSettings } from "@/components/settings/PlaybackControls
 import { QualitySettings } from "@/components/settings/QualitySettings";
 import { RemotePlaybackQualitySettings } from "@/components/settings/RemotePlaybackQualitySettings";
 import { VideoPlayerSelector } from "@/components/settings/VideoPlayerSelector";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 
 export default function PlaybackControlsPage() {
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
 
   return (
     <ScrollView

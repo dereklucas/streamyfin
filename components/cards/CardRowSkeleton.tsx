@@ -1,5 +1,6 @@
 import { useWindowDimensions, View } from "react-native";
-import { CARD_LAYOUTS, type CardKind, cardRowHeight } from "./CardData";
+import { type CardKind, cardRowHeight } from "./CardData";
+import { useCardLayout } from "./useCardLayout";
 
 export const CARD_PLACEHOLDER_COLOR = "#171717";
 
@@ -13,7 +14,7 @@ export const CardRowSkeleton: React.FC<{
   /** The loaded row's `footerHeight`: text below the art, a footer slot. */
   footerHeight?: number;
 }> = ({ kind, footerHeight = 0 }) => {
-  const layout = CARD_LAYOUTS[kind];
+  const layout = useCardLayout(kind);
   const { width: windowWidth } = useWindowDimensions();
   const count = Math.max(
     1,
@@ -26,7 +27,7 @@ export const CardRowSkeleton: React.FC<{
     <View
       testID='card-row-skeleton'
       style={{
-        height: cardRowHeight(kind) + footerHeight,
+        height: cardRowHeight(layout) + footerHeight,
         flexDirection: "row",
         gap: layout.spacing,
         paddingHorizontal: layout.contentInset,

@@ -29,6 +29,11 @@ Cosmo is the accompanist: the film or show is the star, the app plays along.
     to download and no platform library to differ.
   - An episode uses its show's colour, so a season stays the same.
   - Artwork without a colour gets marigold.
+- **Launch.** The still is the bare play button
+  ([launch-still.svg](launch-still.svg)). Cosmo gets dressed or tips his hat, in
+  turns, and the app opens through his face. The backflip stays rare: the first
+  launch, then one in thirty. A tap skips it, a link or a notification goes
+  straight in, and Reduce Motion gets a fade. Phones and tablets only.
 - **Captions.** A poster with artwork stands alone: no caption over it, except
   an episode's. The name and date show under the poster on long press. One
   without artwork shows its name on a plain tile.

@@ -4,11 +4,12 @@ import { store } from "@/utils/store";
 
 /**
  * Flips to `true` once startup auth routing settles (or an error boundary
- * catches a startup crash), dismissing `TVLaunchCover` on Android TV.
+ * catches a startup crash). `LaunchCover` opens on it on a phone or tablet, and
+ * `TVLaunchCover` leaves on it on Android TV.
  */
-export const tvLaunchReadyAtom = atom(false);
+export const launchReadyAtom = atom(false);
 
 export function releaseLaunchScreen(): void {
-  store.set(tvLaunchReadyAtom, true);
+  store.set(launchReadyAtom, true);
   SplashScreen.hideAsync().catch(() => {});
 }

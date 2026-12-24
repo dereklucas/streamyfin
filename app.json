@@ -162,9 +162,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#010101",
-          "image": "./assets/images/icon-ios-plain.png",
-          "imageWidth": 100
+          "backgroundColor": "#140D11",
+          "image": "./assets/images/launch-still.png",
+          "imageWidth": 240
         }
       ],
       [

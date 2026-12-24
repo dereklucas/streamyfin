@@ -20,15 +20,24 @@ Cosmo is the accompanist: the film or show is the star, the app plays along.
   | Fredoka | Western European, Hebrew | Polish, Czech, Turkish, Romanian, Hungarian, Esperanto, Vietnamese, Cyrillic, Greek, Arabic, Thai, Chinese, Japanese, Korean |
   | Rubik | All Latin but Vietnamese, Cyrillic, Hebrew, Arabic | Vietnamese, Greek, Thai, Chinese, Japanese, Korean |
 
+- **Colour.** Play and progress take the title's colour on that title's pages;
+  marigold (`#F6B72B`) is the app's own: the current tab, ticks, badges, links,
+  switches, and buttons that belong to no title. `utils/titleColor.ts`:
+  - The artwork gives the hue, the palette the strength: every colour comes out
+    about as bright and vivid as marigold, with the dark label at 4.5:1.
+  - It reads the BlurHash the server sends with each image, so there is nothing
+    to download and no platform library to differ.
+  - An episode uses its show's colour, so a season stays the same.
+  - Artwork without a colour gets marigold.
+
 ## Proposed
 
-- **Colour.** Play and progress take the title's colour on that title's pages;
-  marigold (`#F6B72B`) is the app's own: the current tab, ticks, links,
-  switches, and buttons that belong to no title.
-  - The colour is the artwork's most vivid one, lightened until dark text on it
-    reads at 4.5:1.
-  - An episode uses its show's colour, so a season stays the same.
-  - Black and white artwork has no colour to take: use marigold.
+- **Captions.** A poster with artwork already carries its title, so it has no
+  caption over it, except an episode's. One without artwork shows its name on
+  a plain tile.
+- **Play** is one solid colour with "Play" or "Resume" and the time, and a
+  progress line under it. Today the label crosses two tones.
+- **Overview** comes before the technical details.
 
 ## Screens
 

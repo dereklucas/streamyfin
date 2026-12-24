@@ -1,12 +1,12 @@
 import { Platform, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MediaProvider } from "@/components/settings/MediaContext";
 import { SubtitleToggles } from "@/components/settings/SubtitleToggles";
 import { useDismissKeyboardOnLeave } from "@/hooks/useDismissKeyboardOnLeave";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 
 export default function AudioSubtitlesPage() {
   useDismissKeyboardOnLeave();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
 
   return (
     <ScrollView

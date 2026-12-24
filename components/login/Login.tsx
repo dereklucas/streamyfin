@@ -12,6 +12,7 @@ import {
   Platform,
   Switch,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -25,6 +26,7 @@ import { QuickConnectCodeModal } from "@/components/login/QuickConnectCodeModal"
 import { PreviousServersList } from "@/components/PreviousServersList";
 import { CustomHeaderSheet } from "@/components/settings/CustomHeaderSheet";
 import { Colors } from "@/constants/Colors";
+import { TABLET_LOGIN_MAX_WIDTH } from "@/constants/Tablet";
 import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import {
   apiAtom,
@@ -38,6 +40,7 @@ import {
   ServerTooOldError,
 } from "@/utils/jellyfin/checkServer";
 import type { SavedServer } from "@/utils/secureCredentials";
+import { readableSideInset } from "@/utils/tabletLayout";
 
 export const Login: React.FC = () => {
   const api = useAtomValue(apiAtom);
@@ -317,8 +320,17 @@ export const Login: React.FC = () => {
     setQuickConnectCode(null);
   };
 
+  // A tablet keeps the form to a column: fields as wide as an iPad look like
+  // search bars, and the button would run from edge to edge.
+  const sideInset = readableSideInset(
+    useWindowDimensions(),
+    TABLET_LOGIN_MAX_WIDTH,
+  );
+
   return (
-    <SafeAreaView style={{ flex: 1, paddingBottom: 16 }}>
+    <SafeAreaView
+      style={{ flex: 1, paddingBottom: 16, paddingHorizontal: sideInset }}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}

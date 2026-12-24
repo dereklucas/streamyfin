@@ -7,12 +7,12 @@ import * as Updates from "expo-updates";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { toast } from "sonner-native";
 import { Text } from "@/components/common/Text";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import { DIAGNOSTICS_UPDATE_LOG_MAX_AGE_MS } from "@/constants/DevUpdates";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { readBuildNotes } from "@/utils/devBuildNotes";
 import { buildDiagnosticsReport } from "@/utils/devDiagnostics";
 import {
@@ -61,7 +61,7 @@ const runningDetails = (
  */
 export const DeveloperScreen: React.FC = () => {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const [busy, setBusy] = useState<string | null>(null);
   const following = followedBranch();
   const version = getVersionInfo();

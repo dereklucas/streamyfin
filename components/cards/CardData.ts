@@ -70,22 +70,22 @@ export type CardSlots = {
 /** Breathing room above/below the cards so their shadow isn't clipped. */
 export const CARD_VERTICAL_PADDING = 6;
 
+export type CardLayout = {
+  cardWidth: number;
+  aspectRatio: number;
+  cornerRadius: number;
+  spacing: number;
+  contentInset: number;
+  frostFraction: number;
+  verticalPadding: number;
+};
+
 /**
  * Card geometry — the single source of truth for every kind of row, so a card
- * and the space reserved for it can never drift apart.
+ * and the space reserved for it can never drift apart. A row reads it through
+ * `useCardLayout`, which enlarges the cards on a tablet.
  */
-export const CARD_LAYOUTS: Record<
-  CardKind,
-  {
-    cardWidth: number;
-    aspectRatio: number;
-    cornerRadius: number;
-    spacing: number;
-    contentInset: number;
-    frostFraction: number;
-    verticalPadding: number;
-  }
-> = {
+export const CARD_LAYOUTS: Record<CardKind, CardLayout> = {
   // Landscape stills.
   wide: {
     cardWidth: 200,
@@ -120,11 +120,12 @@ export const CARD_LAYOUTS: Record<
   },
 };
 
-/** Height a row of this kind occupies, shadow padding included. */
-export const cardRowHeight = (kind: CardKind) => {
-  const { cardWidth, aspectRatio, verticalPadding } = CARD_LAYOUTS[kind];
-  return cardWidth / aspectRatio + verticalPadding * 2;
-};
+/** Height a row laid out this way occupies, shadow padding included. */
+export const cardRowHeight = ({
+  cardWidth,
+  aspectRatio,
+  verticalPadding,
+}: CardLayout) => cardWidth / aspectRatio + verticalPadding * 2;
 
 /**
  * Pixel width to request artwork at for a card this many layout points wide:

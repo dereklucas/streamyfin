@@ -26,11 +26,13 @@ import {
 } from "react-native";
 import { DismissKeyboardArea } from "@/components/common/DismissKeyboardArea";
 import { useHaptic } from "@/hooks/useHaptic";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useServerVersion } from "@/hooks/useServerVersion";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { isConnectivityError } from "@/utils/errors";
 import { supportsQuickConnectForOtherUsers } from "@/utils/jellyfin/serverVersion";
 import { isQuickConnectEnabled } from "@/utils/seerrQuickConnect";
+import { sideInsetPadding } from "@/utils/sideInsetPadding";
 import { Button } from "../Button";
 import { Text } from "../common/Text";
 import { PinInput } from "../inputs/PinInput";
@@ -77,6 +79,7 @@ export const QuickConnect: React.FC<Props> = ({ ...props }) => {
   const isAndroid = Platform.OS === "android";
 
   const { t } = useTranslation();
+  const insets = useReadableInsets();
 
   const isAdmin = !isTv && !!user?.Policy?.IsAdministrator;
 
@@ -320,7 +323,7 @@ export const QuickConnect: React.FC<Props> = ({ ...props }) => {
         android_keyboardInputMode='adjustResize'
         topInset={isAndroid ? 0 : undefined}
       >
-        <BottomSheetView>
+        <BottomSheetView style={sideInsetPadding(insets)}>
           <DismissKeyboardArea>
             <View className='flex flex-col space-y-4 px-4 pb-8 pt-2'>
               <View>

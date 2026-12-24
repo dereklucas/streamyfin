@@ -1,5 +1,4 @@
 import { Platform, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GestureControls } from "@/components/settings/GestureControls";
 import { MediaProvider } from "@/components/settings/MediaContext";
 import { MediaToggles } from "@/components/settings/MediaToggles";
@@ -8,9 +7,10 @@ import { MpvVoSettings } from "@/components/settings/MpvVoSettings";
 import { PlaybackControlsSettings } from "@/components/settings/PlaybackControlsSettings";
 import { QualitySettings } from "@/components/settings/QualitySettings";
 import { VideoPlayerSelector } from "@/components/settings/VideoPlayerSelector";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 
 export default function PlaybackControlsPage() {
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
 
   return (
     <ScrollView

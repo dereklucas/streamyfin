@@ -28,6 +28,7 @@ import { SeasonEpisodesCarousel } from "@/components/series/SeasonEpisodesCarous
 import { SyncPlayButton } from "@/components/syncplay/SyncPlayButton";
 import { SyncPlayQueueButton } from "@/components/syncplay/SyncPlayQueueButton";
 import { LOGO_HEIGHT } from "@/constants/Images";
+import { TABLET_PLAY_ROW_MAX_WIDTH } from "@/constants/Tablet";
 import useDefaultPlaySettings from "@/hooks/useDefaultPlaySettings";
 import { useImageColorsReturn } from "@/hooks/useImageColorsReturn";
 import { useOrientation } from "@/hooks/useOrientation";
@@ -45,6 +46,7 @@ import {
   isPlayableItem,
 } from "@/utils/jellyfin/media/isPlayableItem";
 import { getPlayingRunTimeTicks } from "@/utils/jellyfin/mediaSourceVersion";
+import { detailHeaderHeight, isTabletWindow } from "@/utils/tabletLayout";
 import { AddToFavorites } from "./AddToFavorites";
 import { AddToWatchlist } from "./AddToWatchlist";
 import { ItemHeader } from "./ItemHeader";
@@ -103,14 +105,19 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
 
   const [loadingLogo, setLoadingLogo] = useState(true);
   const [headerHeight, setHeaderHeight] = useState(HEADER_HEIGHT);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const windowSize = { width: windowWidth, height: windowHeight };
+  const isTablet = isTabletWindow(windowSize);
 
   // The header image is requested for the portrait header in either
   // orientation. The orientation settles a render after mount, so a request
   // sized by the live header would be sent twice, and the portrait header is
   // the taller one: an image that covers it covers the landscape one too.
-  const headerImageHeight =
-    item?.Type === "Movie" ? MOVIE_HEADER_HEIGHT : HEADER_HEIGHT;
+  // A tablet's header comes from the window alone, right from the first render.
+  const headerImageHeight = detailHeaderHeight(
+    windowSize,
+    item?.Type === "Movie" ? MOVIE_HEADER_HEIGHT : HEADER_HEIGHT,
+  );
 
   const [selectedOptions, setSelectedOptions] = useState<
     SelectedOptions | undefined
@@ -262,12 +269,17 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
     >
       <ParallaxScrollView
         className='flex-1'
-        headerHeight={headerHeight}
+        headerHeight={isTablet ? headerImageHeight : headerHeight}
         headerImage={
           <View style={[{ flex: 1 }]}>
             <ItemImage
               variant={
-                item.Type === "Movie" && logoUrl ? "Backdrop" : "Primary"
+                // A tablet's header is wider than it is tall: a movie's poster
+                // there is a strip out of its middle, logo or not.
+                item.Type === "Movie" &&
+                (logoUrl || (isTablet && item.BackdropImageTags?.length))
+                  ? "Backdrop"
+                  : "Primary"
               }
               item={item}
               width={toImagePixels(windowWidth)}
@@ -306,7 +318,14 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
                 rows, the libraries tab, a deep link) but has no stream:
                 say so rather than offer a Play button that cannot work. */}
             {isPlayableItem(item) ? (
-              <View className='flex flex-row px-0 mb-2 justify-between space-x-2'>
+              <View
+                className='flex flex-row px-0 mb-2 justify-between space-x-2'
+                style={
+                  isTablet
+                    ? { width: "100%", maxWidth: TABLET_PLAY_ROW_MAX_WIDTH }
+                    : undefined
+                }
+              >
                 <PlayButton
                   selectedOptions={selectedOptions}
                   item={playButtonItem ?? item}

@@ -3,7 +3,6 @@ import { t } from "i18next";
 import { useAtom } from "jotai";
 import { useEffect } from "react";
 import { Platform, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeaderButton } from "@/components/common/HeaderButton";
 import { SettingSwitch } from "@/components/common/SettingSwitch";
 import { Text } from "@/components/common/Text";
@@ -16,6 +15,7 @@ import { UserInfo } from "@/components/settings/UserInfo";
 import { NOTIFICATIONS_SETTINGS_ROUTE } from "@/constants/Notifications";
 import useRouter from "@/hooks/useAppRouter";
 import { useMyNotifications } from "@/hooks/useMyNotifications";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
 import { useSettings } from "@/utils/atoms/settings";
@@ -28,7 +28,7 @@ function SettingsMobile() {
   const router = useRouter();
   const { available: syncPlayAvailable } = useSyncPlay();
   const { settings, updateSettings } = useSettings();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const { supported: notificationsSupported, mine: notifications } =
     useMyNotifications();
   const [_user] = useAtom(userAtom);

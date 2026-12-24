@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/common/Text";
 import { watchlistTypeLabel } from "@/components/watchlists/watchlistOptions";
 import useRouter from "@/hooks/useAppRouter";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import {
   useAddToWatchlist,
   useRemoveFromWatchlist,
@@ -112,7 +113,7 @@ const WatchlistSheetContent: React.FC<WatchlistSheetContentProps> = ({
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
 
   const { data: myWatchlists, isLoading: watchlistsLoading } =
     useMyWatchlistsQuery();

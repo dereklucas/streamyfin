@@ -9,11 +9,11 @@ import { Image } from "expo-image";
 import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, Platform, TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { SettingSwitch } from "@/components/common/SettingSwitch";
 import { Text } from "@/components/common/Text";
 import useRouter from "@/hooks/useAppRouter";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useSettings } from "@/utils/atoms/settings";
 import { storage } from "@/utils/mmkv";
 
@@ -25,7 +25,7 @@ export interface IntroSheetRef {
 export const IntroSheet = forwardRef<IntroSheetRef>((_, ref) => {
   const bottomSheetRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const router = useRouter();
   const { settings, updateSettings, pluginSettings } = useSettings();
   // An admin-locked toggle cannot take the write: updateSettings drops it and

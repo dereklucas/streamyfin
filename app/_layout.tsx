@@ -19,6 +19,7 @@ import { GlobalModal } from "@/components/GlobalModal";
 import { HomeScreenQuickActions } from "@/components/HomeScreenQuickActions";
 import { OfflineProgressSync } from "@/components/OfflineProgressSync";
 import { PendingAccountSaveModal } from "@/components/PendingAccountSaveModal";
+import { ShotHarness } from "@/components/ShotHarness";
 import { SeerrAutoLogin } from "@/components/seerr/SeerrAutoLogin";
 import { SyncPlayPlaybackBridge } from "@/components/syncplay/SyncPlayPlaybackBridge";
 import { ActionSheetInsets } from "@/hooks/useActionSheet";
@@ -350,6 +351,7 @@ function Layout() {
                                         <JellyfinCastStopReporter />
                                       )}
                                       <HomeScreenQuickActions />
+                                      <ShotHarness />
                                       <Stack>
                                         <Stack.Screen
                                           name='(auth)/(tabs)'

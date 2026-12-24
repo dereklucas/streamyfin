@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { useHaptic } from "@/hooks/useHaptic";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useSheetOpenState } from "@/hooks/useSheetOpenState";
 import { Button } from "./Button";
 import { Text } from "./common/Text";
@@ -29,7 +29,7 @@ export const PasswordEntryModal: React.FC<PasswordEntryModalProps> = ({
   username,
 }) => {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

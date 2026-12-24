@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Platform, TouchableOpacity, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Colors } from "@/constants/Colors";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useSheetOpenState } from "@/hooks/useSheetOpenState";
 import { useJellyfin } from "@/providers/JellyfinProvider";
 import type {
@@ -40,7 +40,7 @@ export const AccountsSheet: React.FC<AccountsSheetProps> = ({
 }) => {
   const { t } = useTranslation();
   const { removeSavedCredential } = useJellyfin();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
 
   const isAndroid = Platform.OS === "android";

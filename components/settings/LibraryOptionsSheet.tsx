@@ -15,7 +15,7 @@ import {
   type ViewProps,
 } from "react-native";
 import { Text } from "@/components/common/Text";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 
 interface LibraryOptions {
   display: "row" | "list";
@@ -134,7 +134,7 @@ export const LibraryOptionsSheet: React.FC<Props> = ({
 }) => {
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
 
   const handlePresentModal = useCallback(() => {
     bottomSheetModalRef.current?.present();

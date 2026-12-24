@@ -25,7 +25,7 @@ import { Text } from "@/components/common/Text";
 import { ArtworkImage } from "@/components/music/ArtworkImage";
 import useRouter from "@/hooks/useAppRouter";
 import { useFavorite } from "@/hooks/useFavorite";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useSheetOpenState } from "@/hooks/useSheetOpenState";
 import {
   audioStorageEvents,
@@ -66,7 +66,7 @@ export const TrackOptionsSheet: React.FC<Props> = ({
   const [user] = useAtom(userAtom);
   const router = useRouter();
   const { playNext, addToQueue } = useMusicPlayer();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const { t } = useTranslation();
   const [isDownloadingTrack, setIsDownloadingTrack] = useState(false);
   // Counter to trigger re-evaluation of download status when storage changes

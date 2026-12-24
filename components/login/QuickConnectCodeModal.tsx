@@ -13,7 +13,7 @@ import { TouchableOpacity, useWindowDimensions, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { toast } from "sonner-native";
 import type { QuickConnectStatus } from "@/hooks/useQuickConnect";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { quickConnectPairingUrl } from "@/utils/quickConnectPairing";
 import { Button } from "../Button";
 import { Text } from "../common/Text";
@@ -51,7 +51,7 @@ export const QuickConnectCodeModal: React.FC<Props> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const insets = useReadableInsets();
   const { width: windowWidth } = useWindowDimensions();
   const sideBySide = windowWidth >= SIDE_BY_SIDE_WIDTH;
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);

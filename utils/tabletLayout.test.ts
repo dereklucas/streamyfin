@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import {
   detailHeaderHeight,
   heroCardHeight,
@@ -25,6 +26,12 @@ describe("isTabletWindow", () => {
   ])("%s", (_name, window, expected) => {
     expect(isTabletWindow(window)).toBe(expected);
   });
+});
+
+test("a TV keeps its own layout, however large", () => {
+  const isTV = jest.spyOn(Platform, "isTV", "get").mockReturnValue(true);
+  expect(isTabletWindow({ width: 1920, height: 1080 })).toBe(false);
+  isTV.mockRestore();
 });
 
 describe("detailHeaderHeight", () => {

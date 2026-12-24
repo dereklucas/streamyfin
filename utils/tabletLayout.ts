@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import {
   TABLET_HEADER_ASPECT_RATIO,
   TABLET_HEADER_MAX_HEIGHT_RATIO,
@@ -10,9 +11,12 @@ interface WindowSize {
   height: number;
 }
 
-/** Whether a window this size gets the tablet layout. */
+/**
+ * Whether a window this size gets the tablet layout. Never on a TV, which is
+ * as large in points but has layouts of its own.
+ */
 export const isTabletWindow = ({ width, height }: WindowSize): boolean =>
-  Math.min(width, height) >= TABLET_MIN_SHORT_SIDE;
+  !Platform.isTV && Math.min(width, height) >= TABLET_MIN_SHORT_SIDE;
 
 /**
  * Height of a detail page's artwork, in layout points. A phone keeps

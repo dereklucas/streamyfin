@@ -13,8 +13,10 @@ import type React from "react";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { TouchableOpacity, View } from "react-native";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { formatBitrate } from "@/utils/bitrate";
 import { getStreamFrameRate } from "@/utils/jellyfin/media/getStreamFrameRate";
+import { sideInsetPadding } from "@/utils/sideInsetPadding";
 import { Badge } from "./Badge";
 import { Text } from "./common/Text";
 
@@ -25,6 +27,7 @@ interface Props {
 export const ItemTechnicalDetails: React.FC<Props> = ({ source }) => {
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
+  const insets = useReadableInsets();
 
   return (
     <View className='px-4 mt-2 mb-4'>
@@ -52,7 +55,7 @@ export const ItemTechnicalDetails: React.FC<Props> = ({ source }) => {
           />
         )}
       >
-        <BottomSheetScrollView>
+        <BottomSheetScrollView contentContainerStyle={sideInsetPadding(insets)}>
           <View className='flex flex-col space-y-2 p-4 mb-4'>
             <View>
               <Text className='text-lg font-bold mb-4'>

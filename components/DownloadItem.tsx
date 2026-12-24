@@ -20,6 +20,7 @@ import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Colors } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
 import useDefaultPlaySettings from "@/hooks/useDefaultPlaySettings";
+import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { useStartDownloads } from "@/hooks/useStartDownloads";
 import { useDownload } from "@/providers/DownloadProvider";
 import { lacksMediaSource } from "@/providers/Downloads/downloadRequest";
@@ -29,6 +30,7 @@ import { type Settings, useSettings } from "@/utils/atoms/settings";
 import { toDownloadBitrate } from "@/utils/bitrate";
 import { getDefaultPlaySettings } from "@/utils/jellyfin/getDefaultPlaySettings";
 import { writeToLog } from "@/utils/log";
+import { sideInsetPadding } from "@/utils/sideInsetPadding";
 import { SUBTITLES_OFF } from "@/utils/subtitles/subtitleIndex";
 import { AudioTrackSelector } from "./AudioTrackSelector";
 import { type Bitrate, BitrateSelector } from "./BitrateSelector";
@@ -122,6 +124,7 @@ export const DownloadItems: React.FC<DownloadProps> = ({
   ...props
 }) => {
   const [api] = useAtom(apiAtom);
+  const insets = useReadableInsets();
   const [user] = useAtom(userAtom);
   const [queue, _setQueue] = useAtom(queueAtom);
   const { settings } = useSettings();
@@ -399,7 +402,7 @@ export const DownloadItems: React.FC<DownloadProps> = ({
         keyboardBehavior='interactive'
         keyboardBlurBehavior='restore'
       >
-        <BottomSheetView>
+        <BottomSheetView style={sideInsetPadding(insets)}>
           <View className='flex flex-col space-y-4 px-4 pb-8 pt-2'>
             <View>
               <Text className='font-bold text-2xl text-neutral-100'>

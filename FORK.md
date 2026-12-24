@@ -1,8 +1,36 @@
-# Fork notes (dereklucas/streamyfin)
+# Cosmo: fork notes (dereklucas/streamyfin)
 
-A personal fork of [streamyfin/streamyfin](https://github.com/streamyfin/streamyfin)
-for fixing iPad Pro issues. It ships to my own TestFlight under its own
-bundle ID, and fixes go back upstream as PRs.
+Cosmo is a personal fork of
+[streamyfin/streamyfin](https://github.com/streamyfin/streamyfin). It ships to
+my own TestFlight under its own name and bundle ID. It started as iPad Pro
+fixes meant for upstream; it now diverges freely, keeps merging upstream in,
+and sends a fix back when that is easy.
+
+## The name
+
+People see "Cosmo": under the icon, in the app's English text, on the Live
+Activity and the Top Shelf, and as the client name in the Jellyfin dashboard.
+It is `APP_NAME` in `constants/App.ts`; `constants/App.test.ts` fails when an
+upstream merge brings back a sentence that says "Streamyfin".
+
+Still "Streamyfin", on purpose:
+
+- **Bundle ID** `science.vgood.streamyfin`: another one is another app, with
+  its own TestFlight and none of the downloads or settings.
+- **Identifiers**: the Expo project, `streamyfin://`, storage keys, app groups,
+  native target and folder names. Nobody sees them, and renaming them turns
+  every upstream merge into conflicts.
+- **The server plugin** and its `/Streamyfin/...` routes: that is its name.
+- **The other languages**: their catalogues come from upstream's Crowdin.
+- **Android**: not shipped from here. Its package ID, a few notification titles
+  and the store links are upstream's.
+
+Still to change, once there is a Cosmo icon: `assets/images/icon*`,
+`notification.png`, the splash, and the badge and App Store link sent to the
+server in `providers/WebSocketProvider.tsx`.
+
+The code is MPL-2.0: keep `LICENSE.txt` and the notices, and anyone given a
+build must be able to get its source (this public repository).
 
 ## Branches
 
@@ -10,14 +38,12 @@ bundle ID, and fixes go back upstream as PRs.
 | ------------- | ----------------------------------------------------------------------------- |
 | `develop`     | Mirror of upstream `develop`. Never commit here.                              |
 | `development` | `develop` + the fork-only commits + my fixes. **Push/merge here = TestFlight.** |
-| `fix/*`       | One branch per fix, cut from `development`, merged back via PR.               |
+| `fix/*`, `feat/*` | One branch per change, cut from `development`, merged back via PR.        |
 
-Fork-only changes live in their own commits (`chore(fork): ...`) and touch
-only `app.json`, `eas.json`, `package.json`/`bun.lock` (expo-updates),
-`.eas/workflows/`, `.github/workflows/fork-ios.yml`, `FORK.md` and the fork note at the end of
-`CLAUDE.md`. Keep fixes out of those commits, so a fix
-can be cherry-picked onto `develop` for an upstream PR without the fork
-config.
+Fork plumbing (builds, signing, the name, these notes) goes in its own
+`chore(fork): ...` commits, so a fix can still be cherry-picked without it.
+Beyond that, changes need not stay contributable. Put a large new feature in
+files of its own where that is as clean: fewer conflicts on each sync.
 
 ### Sync with upstream
 
@@ -28,7 +54,7 @@ git push origin upstream/develop:develop        # refresh the mirror
 git checkout development && git merge upstream/develop
 ```
 
-### Send a fix upstream
+### Send a fix upstream (optional)
 
 ```sh
 git checkout -b upstream/my-fix upstream/develop

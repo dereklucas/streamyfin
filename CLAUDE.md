@@ -326,15 +326,20 @@ import { apiAtom } from "@/utils/atoms/api";
 - The rest of the TV rules, covering focus, modals, typography and lists, live in
   [docs/conventions/tv.md](docs/conventions/tv.md). Read it before touching TV code.
 
-## Fork (dereklucas/streamyfin)
+## Fork (dereklucas/streamyfin): Cosmo
 
-This checkout is a personal fork. Read [FORK.md](FORK.md) before committing:
-work on `fix/*` branches cut from `development` (a merge to `development`
-ships to TestFlight). Never mix fixes into the `chore(fork)` commits, so
-fixes can be cherry-picked onto upstream `develop` for PRs. Primary target:
+This checkout is a personal fork that ships as **Cosmo**. Read [FORK.md](FORK.md)
+before committing: work on branches cut from `development` (a merge to
+`development` ships to TestFlight). It diverges from upstream freely and keeps
+merging upstream in, so put a large new feature in files of its own where that
+is as clean. Primary target:
 iPad Pro layout. Check both 11" and 13" sizes, in portrait and landscape.
 
 Fork conventions:
+- **The name is `APP_NAME`** (`constants/App.ts`), pinned to `app.json` and the
+  English catalogue by `constants/App.test.ts`. "Streamyfin" stays in
+  identifiers (bundle ID, `streamyfin://`, storage keys, plugin routes, native
+  targets) and where the server plugin is meant.
 - **Every poster has the long-press menu.** A row or grid of media items passes
   `enableActionSheet` (or uses `useItemMenus` for anything that is not a card,
   like the native home hero), never a long press of its own. The actions are

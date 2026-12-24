@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/constants/App";
 import { DIAGNOSTICS_MAX_APP_LOGS } from "@/constants/DevUpdates";
 import type { LogEntry } from "@/utils/logStorage";
 
@@ -41,7 +42,7 @@ export const buildDiagnosticsReport = ({
   maxAppLogs = DIAGNOSTICS_MAX_APP_LOGS,
 }: ReportInput): string => {
   const lines: string[] = [
-    "# Streamyfin diagnostics",
+    `# ${APP_NAME} diagnostics`,
     `Generated ${generatedAt.toISOString()}`,
     "",
     "## Running",

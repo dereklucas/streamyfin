@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Streamyfin",
+    "name": "Cosmo",
     "slug": "streamyfin",
     "version": "0.56.0",
     "orientation": "default",
@@ -16,7 +16,7 @@
         "NSMicrophoneUsageDescription": "The app needs access to your microphone.",
         "UIBackgroundModes": ["audio", "fetch"],
         "NSLocalNetworkUsageDescription": "The app needs access to your local network to connect to your Jellyfin server.",
-        "NSLocationWhenInUseUsageDescription": "Streamyfin uses your location to detect your home WiFi network for automatic local server switching.",
+        "NSLocationWhenInUseUsageDescription": "Cosmo uses your location to detect your home WiFi network for automatic local server switching.",
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
@@ -201,7 +201,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Streamyfin to access the camera to scan QR codes for TV login."
+          "cameraPermission": "Allow Cosmo to access the camera to scan QR codes for TV login."
         }
       ]
     ],

@@ -7,7 +7,7 @@ import {
   TV_LAUNCH_LOGO_SIZE_DP,
 } from "@/constants/TVLaunch";
 import { stubReactNative } from "@/test-utils/reactNative";
-import { tvLaunchReadyAtom } from "@/utils/atoms/launch";
+import { launchReadyAtom } from "@/utils/atoms/launch";
 import { store } from "@/utils/store";
 
 jest.mock(
@@ -21,11 +21,11 @@ const Wrapper = ({ children }: { children: ReactNode }) => (
 const hidden = { includeHiddenElements: true };
 
 beforeEach(() => {
-  store.set(tvLaunchReadyAtom, false);
+  store.set(launchReadyAtom, false);
 });
 
 afterEach(() => {
-  store.set(tvLaunchReadyAtom, false);
+  store.set(launchReadyAtom, false);
 });
 
 test("covers Android TV with the matching launch logo until startup settles", async () => {
@@ -51,7 +51,7 @@ test("covers Android TV with the matching launch logo until startup settles", as
   );
 
   await act(() => {
-    store.set(tvLaunchReadyAtom, true);
+    store.set(launchReadyAtom, true);
   });
 
   expect(screen.queryByTestId("tv-launch-cover", hidden)).toBeNull();

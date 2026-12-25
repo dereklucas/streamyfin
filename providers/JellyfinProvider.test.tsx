@@ -13,7 +13,7 @@ import { router } from "@/test-utils/expoRouter";
 import { clearMmkv } from "@/test-utils/mmkv";
 import { clearSecureStore, secureStoreValues } from "@/test-utils/secureStore";
 import { apiAtom, userAtom } from "@/utils/atoms/api";
-import { tvLaunchReadyAtom } from "@/utils/atoms/launch";
+import { launchReadyAtom } from "@/utils/atoms/launch";
 import * as endSession from "@/utils/jellyfin/endSession";
 import { sessionEndsSettled } from "@/utils/jellyfin/endSession";
 import * as legacyServerAddress from "@/utils/jellyfin/legacyServerAddress";
@@ -204,7 +204,7 @@ beforeEach(() => {
   clearSecureStore();
   store.set(apiAtom, null);
   store.set(userAtom, null);
-  store.set(tvLaunchReadyAtom, false);
+  store.set(launchReadyAtom, false);
   server = new MockAdapter(axios);
   // The launch check of the restored session.
   server.onGet(`${SERVER}/Users/Me`).reply(200, USER);
@@ -1366,7 +1366,7 @@ describe("JellyfinProvider launch", () => {
       expect(router.replace).toHaveBeenCalledWith("/login", undefined),
     );
     expect(hideSplash).not.toHaveBeenCalled();
-    expect(store.get(tvLaunchReadyAtom)).toBe(false);
+    expect(store.get(launchReadyAtom)).toBe(false);
 
     mockSegments(["login"]);
     await act(async () => {
@@ -1374,7 +1374,7 @@ describe("JellyfinProvider launch", () => {
     });
 
     await waitFor(() => expect(hideSplash).toHaveBeenCalledTimes(1));
-    expect(store.get(tvLaunchReadyAtom)).toBe(true);
+    expect(store.get(launchReadyAtom)).toBe(true);
   });
 
   it("releases the launch screen when a signed-out launch starts directly on login", async () => {
@@ -1385,7 +1385,7 @@ describe("JellyfinProvider launch", () => {
 
     await waitFor(() => expect(hideSplash).toHaveBeenCalledTimes(1));
     expect(router.replace).not.toHaveBeenCalled();
-    expect(store.get(tvLaunchReadyAtom)).toBe(true);
+    expect(store.get(launchReadyAtom)).toBe(true);
   });
 
   it("hides the splash screen once on a signed-in launch without redirecting", async () => {
@@ -1415,13 +1415,13 @@ describe("JellyfinProvider launch", () => {
 
     await launchChecked();
     expect(hideSplash).not.toHaveBeenCalled();
-    expect(store.get(tvLaunchReadyAtom)).toBe(false);
+    expect(store.get(launchReadyAtom)).toBe(false);
 
     mockSegments(["(auth)", "(tabs)", "(home)"]);
     await act(() => rerender());
 
     expect(hideSplash).toHaveBeenCalledTimes(1);
-    expect(store.get(tvLaunchReadyAtom)).toBe(true);
+    expect(store.get(launchReadyAtom)).toBe(true);
   });
 
   it("waits for initial route segments before hiding the splash screen", async () => {

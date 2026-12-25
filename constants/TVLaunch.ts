@@ -7,7 +7,7 @@
  * this file under Node during `expo prebuild`.
  */
 
-/** Matches `expo-splash-screen` and React Navigation's `DarkTheme`. */
+/** Matches React Navigation's `DarkTheme`. */
 export const TV_LAUNCH_BACKGROUND_COLOR = "#010101";
 
 /** Centered non-padded logo size (dp) readable from 10 feet on a TV screen. */

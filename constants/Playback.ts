@@ -147,6 +147,9 @@ export const PLAYBACK_PROGRESS_QUERY_KEYS: readonly (readonly string[])[] = [
   ["nextUp"],
   ["episodes"],
   ["seasons"],
+  // A show's own page: its Play button names the episode it plays.
+  ["series"],
+  ["AllEpisodes"],
   ["home"],
   ["downloadedItems"],
   // A similar-items row shows each poster's watched state, and its list

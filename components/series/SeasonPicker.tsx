@@ -3,7 +3,7 @@ import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { atom, useAtom } from "jotai";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { TouchableOpacity, View } from "react-native";
 import { HeaderIcon } from "@/components/common/HeaderIcon";
@@ -12,6 +12,7 @@ import {
   type SeasonIndexState,
 } from "@/components/series/SeasonDropdown";
 import { SyncPlayQueueButton } from "@/components/syncplay/SyncPlayQueueButton";
+import { EPISODE_CARD_FOOTER_HEIGHT } from "@/constants/TitlePage";
 import { SEASON_ICON_SIZE } from "@/constants/Values";
 import { useEpisodeAirLabels } from "@/hooks/useEpisodeAirLabels";
 import { useSeerrSeriesRequest } from "@/hooks/useSeerrSeriesRequest";
@@ -25,28 +26,29 @@ import {
   getDownloadedEpisodesForSeason,
   keepThroughDownloadRefresh,
 } from "@/utils/downloads/offline-series";
+import { episodeCode } from "@/utils/episodeLabel";
 import {
   findRememberedSeason,
   replacementSeason,
 } from "@/utils/seasonSelection";
-import { runtimeTicksToSeconds } from "@/utils/time";
+import { runtimeTicksToMinutes } from "@/utils/time";
 import { buildItemCards, type CardData } from "../cards/CardData";
-import { CardListRow } from "../cards/CardListRow";
 import { CardPill } from "../cards/CardPill";
-import { useItemCardBehavior } from "../cards/useItemCardBehavior";
+import { CardRow } from "../cards/CardRow";
 import {
   SeasonDownloadedIcon,
   SeasonDownloadIcon,
 } from "../common/DownloadIcons";
 import { Text } from "../common/Text";
-import { DownloadItems, DownloadSingleItem } from "../DownloadItem";
-import { Loader } from "../Loader";
+import { DownloadItems } from "../DownloadItem";
 import { PlayedStatus } from "../PlayedStatus";
 import { episodeRowState } from "./episodeRowState";
 
 type Props = {
   item: BaseItemDto;
   initialSeasonIndex?: number;
+  /** The episode Play starts, brought into view in its season. */
+  playingId?: string;
   /** Told once the selected season's episodes are known (or failed). */
   onSettled?: () => void;
 };
@@ -56,6 +58,7 @@ export const seasonIndexAtom = atom<SeasonIndexState>({});
 export const SeasonPicker: React.FC<Props> = ({
   item,
   initialSeasonIndex,
+  playingId,
   onSettled,
 }) => {
   const [api] = useAtom(apiAtom);
@@ -187,50 +190,46 @@ export const SeasonPicker: React.FC<Props> = ({
     if (episodeRow !== "loading") onSettled?.();
   }, [episodeRow, onSettled]);
 
-  // The last season's episode count, to hold the page's height while the
-  // next season's episodes load.
-  const [nrOfEpisodes, setNrOfEpisodes] = useState(0);
-  useEffect(() => {
-    if (episodes && episodes.length > 0) {
-      setNrOfEpisodes(episodes.length);
-    }
-  }, [episodes]);
-
   const episodeById = useMemo(
     () => new Map((episodes ?? []).map((e) => [e.Id, e])),
     [episodes],
   );
 
-  // The shared card, plus the runtime line a season list wants. Episodes here
-  // keep their own still rather than the series poster.
-  const episodeCards = useMemo(() => {
-    const base = buildItemCards(episodes ?? [], {
-      api,
-      kind: "rowWide",
-      useEpisodePoster: true,
-    });
-    return base.map((card) => ({
-      ...card,
-      detail: runtimeTicksToSeconds(episodeById.get(card.id)?.RunTimeTicks),
-    }));
-  }, [episodes, api, episodeById]);
+  // Episodes here keep their own still rather than the series poster, and say
+  // their number and length: whose they are, the page does.
+  const episodeCards = useMemo(
+    () =>
+      buildItemCards(episodes ?? [], {
+        api,
+        kind: "wide",
+        useEpisodePoster: true,
+      }).map((card) => {
+        const episode = episodeById.get(card.id);
+        return {
+          ...card,
+          title: episode?.Name ?? card.title,
+          subtitle: [
+            episode && episodeCode(episode, ":"),
+            episode?.RunTimeTicks &&
+              runtimeTicksToMinutes(episode.RunTimeTicks),
+          ]
+            .filter(Boolean)
+            .join(", "),
+        };
+      }),
+    [episodes, api, episodeById],
+  );
 
-  const {
-    cards,
-    handlePress,
-    handleLongPress,
-    menuActionsFor,
-    handleMenuAction,
-    actionSheet,
-  } = useItemCardBehavior({
-    items: episodes ?? [],
-    cards: episodeCards,
-    kind: "rowWide",
-    // The rows this replaced were TouchableItemRouters, which carried it.
-    enableActionSheet: true,
-  });
+  // Offline everything on the page is a download, and nothing needs the mark.
+  const downloadedIds = useMemo(
+    () =>
+      new Set(
+        isOffline ? [] : getDownloadedItems().map(({ item: { Id } }) => Id),
+      ),
+    [isOffline, getDownloadedItems, refreshKey],
+  );
 
-  // The header's Shuffle takes the whole show; this one, the open season.
+  // The page menu's Shuffle takes the whole show; this one, the open season.
   // Counted the way the queue is built: placeholders for missing episodes
   // have nothing to play, and one playable episode is no shuffle.
   const canShuffleSeason =
@@ -239,36 +238,39 @@ export const SeasonPicker: React.FC<Props> = ({
   const { availabilityLabel } = useEpisodeAirLabels();
   const slots = useMemo(
     () => ({
-      // An episode the library has no file for says so, and offers no
-      // download, rather than looking like one that plays.
+      // An episode the library has no file for says so, rather than looking
+      // like one that plays.
       overlay: (card: CardData) => {
         const label = availabilityLabel(episodeById.get(card.id));
-        return label ? <CardPill label={label} /> : null;
-      },
-      trailing: (card: CardData) => {
-        const episode = episodeById.get(card.id);
-        if (isOffline || !episode || availabilityLabel(episode)) return null;
-        return <DownloadSingleItem item={episode} />;
-      },
-      footer: (card: CardData) => {
-        const overview = episodeById.get(card.id)?.Overview;
-        if (!overview) return null;
+        if (label) return <CardPill label={label} />;
+        if (!downloadedIds.has(card.id)) return null;
         return (
-          <Text numberOfLines={3} className='text-xs text-neutral-500 mt-2'>
-            {overview}
-          </Text>
+          <View
+            testID={`episode-downloaded-${card.id}`}
+            pointerEvents='none'
+            className='absolute left-2 bottom-2'
+          >
+            <HeaderIcon name='downloaded' size={SEASON_ICON_SIZE} />
+          </View>
         );
       },
     }),
-    [episodeById, isOffline, availabilityLabel],
+    [episodeById, downloadedIds, availabilityLabel],
   );
 
   return (
     <View>
       <View
-        className='flex flex-row flex-wrap justify-start items-center px-4'
+        className='flex flex-row flex-wrap justify-start items-center px-4 mb-2'
         style={{ gap: 8 }}
       >
+        <Text
+          brandRole='heading'
+          accessibilityRole='header'
+          className='text-lg font-bold text-neutral-100'
+        >
+          {t("item_card.episodes")}
+        </Text>
         <SeasonDropdown
           item={item}
           seasons={seasons}
@@ -324,44 +326,24 @@ export const SeasonPicker: React.FC<Props> = ({
           </TouchableOpacity>
         )}
       </View>
-      <View className='px-4 flex flex-col mt-4'>
-        {episodeRow === "loading" ? (
-          <View
-            testID='season-episodes-loading'
-            style={{
-              minHeight: 144 * nrOfEpisodes,
-            }}
-            className='flex flex-col items-center justify-center'
-          >
-            <Loader />
-          </View>
-        ) : (
-          cards.map((card) => (
-            <View key={card.id} className='mb-4'>
-              <CardListRow
-                card={card}
-                slots={slots}
-                onPress={() => handlePress(card.id)}
-                onLongPress={
-                  handleLongPress ? () => handleLongPress(card.id) : undefined
-                }
-                menuActions={menuActionsFor?.(card.id)}
-                onMenuAction={(key) => handleMenuAction(card.id, key)}
-              />
-            </View>
-          ))
-        )}
-        {episodeRow !== "loading" && (episodes?.length || 0) === 0 ? (
-          <View className='flex flex-col'>
-            <Text className='text-neutral-500'>
-              {episodeRow === "failed"
-                ? t("item_card.episodes_load_failed")
-                : t("item_card.no_episodes_for_this_season")}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      {actionSheet}
+      <CardRow
+        kind='wide'
+        items={episodes ?? []}
+        cards={episodeCards}
+        slots={slots}
+        textPlacement='below'
+        footerHeight={EPISODE_CARD_FOOTER_HEIGHT}
+        // Another season is another row: it starts at its first episode.
+        key={selectedSeasonId ?? selectedSeasonNumber ?? "none"}
+        scrollToId={playingId}
+        loading={episodeRow === "loading"}
+        emptyText={
+          episodeRow === "failed"
+            ? t("item_card.episodes_load_failed")
+            : t("item_card.no_episodes_for_this_season")
+        }
+        enableActionSheet
+      />
     </View>
   );
 };

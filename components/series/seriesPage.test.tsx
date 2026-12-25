@@ -25,51 +25,64 @@ jest.mock("@/components/series/useSeriesQueries", () => ({
   }),
 }));
 jest.mock("@/hooks/useLeaveWhenGone", () => ({ useLeaveWhenGone: () => {} }));
-jest.mock("@/hooks/useShuffleQueue", () => ({
-  playableQueueItems: () => [],
-  useShuffleQueue: () => ({ startShuffle: () => {} }),
-}));
 jest.mock("@/components/ParallaxPage", () => {
   const { View: MockView } = jest.requireActual("react-native");
   return {
     ParallaxScrollView: ({
       headerImage,
+      logo,
       children,
     }: {
       headerImage: React.ReactNode;
+      logo: React.ReactNode;
       children: React.ReactNode;
     }) => (
       <MockView>
         <MockView testID='header'>{headerImage}</MockView>
+        {logo}
         {children}
       </MockView>
     ),
   };
 });
-jest.mock("@/components/series/SeriesHeader", () => {
-  const { Text: MockText } = jest.requireActual("react-native");
-  return {
-    SeriesHeader: ({ item }: { item: BaseItemDto }) => (
-      <MockText>{item.Name}</MockText>
-    ),
-  };
-});
-jest.mock("@/components/series/NextUp", () => ({ NextUp: () => null }));
+// The parts of the page have specs of their own.
+jest.mock("@/components/title/TitleActions", () => ({
+  TitleActions: ({ children }: { children: React.ReactNode }) => children,
+}));
+jest.mock("@/components/title/ShowPlayButton", () => ({
+  ShowPlayButton: ({ episode }: { episode?: BaseItemDto }) => {
+    const { Text: MockText } = jest.requireActual("react-native");
+    return <MockText>{`plays ${episode?.Id}`}</MockText>;
+  },
+}));
+jest.mock("@/components/title/TitleMenu", () => ({ TitleMenu: () => null }));
+jest.mock("@/hooks/useSeriesPlaybackTarget", () => ({
+  useSeriesPlaybackTarget: () => ({
+    episode: { Id: "episode-5", ParentIndexNumber: 7 },
+    isSettled: true,
+  }),
+}));
+jest.mock("@/components/item/ItemCredits", () => ({ ItemCredits: () => null }));
+jest.mock("@/components/item/ItemPeopleSections", () => ({
+  ItemPeopleSections: () => null,
+}));
 jest.mock("@/components/series/SeasonPicker", () => ({
-  SeasonPicker: () => null,
+  SeasonPicker: (props: {
+    initialSeasonIndex?: number;
+    playingId?: string;
+  }) => {
+    const { Text: MockText } = jest.requireActual("react-native");
+    return (
+      <MockText>{`season ${props.initialSeasonIndex} at ${props.playingId}`}</MockText>
+    );
+  },
   seasonIndexAtom: jest.requireActual("jotai").atom({}),
 }));
 jest.mock("@/components/SimilarItems", () => ({ SimilarItems: () => null }));
 jest.mock("@/components/series/TVSeriesPage", () => ({
   TVSeriesPage: () => null,
 }));
-jest.mock("@/components/AddToFavorites", () => ({
-  AddToFavorites: () => null,
-}));
 jest.mock("@/components/DownloadItem", () => ({ DownloadItems: () => null }));
-jest.mock("@/components/syncplay/SyncPlayButton", () => ({
-  SyncPlayButton: () => null,
-}));
 // A header button the page draws, never pressed here: its SyncPlay check loads the native player module.
 jest.mock("@/components/cast/OutputButton", () => ({
   OutputButton: () => null,
@@ -104,5 +117,12 @@ describe("series page", () => {
     expect(
       screen.getByTestId(/\/Items\/series-1\/Images\/Backdrop\?.*tag=backdrop/),
     ).toBeTruthy();
+  });
+
+  test("plays the next episode, and opens on its season", async () => {
+    await renderPage({ Id: "series-1", Name: "A Show", Type: "Series" });
+
+    expect(await screen.findByText("plays episode-5")).toBeTruthy();
+    expect(screen.getByText("season 7 at episode-5")).toBeTruthy();
   });
 });

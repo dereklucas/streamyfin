@@ -8,6 +8,7 @@ import {
   type ViewProps,
 } from "react-native";
 import { Text } from "@/components/common/Text";
+import { useAccentColor } from "@/components/title/TitleStyle";
 import {
   TABLET_OVERVIEW_CHARACTER_LIMIT,
   TABLET_TEXT_MAX_WIDTH,
@@ -18,6 +19,8 @@ import { tc } from "@/utils/textTools";
 interface Props extends ViewProps {
   text?: string | null;
   characterLimit?: number;
+  /** The same on a tablet, which has more room. */
+  tabletCharacterLimit?: number;
 }
 
 const TVOverviewText:
@@ -27,6 +30,7 @@ const TVOverviewText:
 export const OverviewText: React.FC<Props> = ({
   text,
   characterLimit,
+  tabletCharacterLimit,
   ...props
 }) => {
   if (!text) return null;
@@ -39,6 +43,7 @@ export const OverviewText: React.FC<Props> = ({
     <MobileOverviewText
       text={text}
       characterLimit={characterLimit}
+      tabletCharacterLimit={tabletCharacterLimit}
       {...props}
     />
   );
@@ -47,22 +52,24 @@ export const OverviewText: React.FC<Props> = ({
 const MobileOverviewText: React.FC<Props> = ({
   text,
   characterLimit: phoneCharacterLimit = 100,
+  tabletCharacterLimit = TABLET_OVERVIEW_CHARACTER_LIMIT,
   ...props
 }) => {
   // The window can turn into a phone's and back (Split View), so what shows is
   // worked out from whether it is open rather than kept as a number.
   const [isOpen, setIsOpen] = useState(false);
   const isTablet = isTabletWindow(useWindowDimensions());
-  const characterLimit = isTablet
-    ? TABLET_OVERVIEW_CHARACTER_LIMIT
-    : phoneCharacterLimit;
+  const characterLimit = isTablet ? tabletCharacterLimit : phoneCharacterLimit;
   const { t } = useTranslation();
+  const accent = useAccentColor();
 
   if (!text) return null;
 
   return (
     <View className='flex flex-col' {...props}>
-      <Text className='text-lg font-bold mb-2'>{t("item_card.overview")}</Text>
+      <Text brandRole='heading' className='text-lg font-bold mb-2'>
+        {t("item_card.overview")}
+      </Text>
       <TouchableOpacity
         disabled={text.length <= characterLimit}
         onPress={() => setIsOpen((prev) => !prev)}
@@ -71,7 +78,7 @@ const MobileOverviewText: React.FC<Props> = ({
         <View>
           <Text>{tc(text, isOpen ? text.length : characterLimit)}</Text>
           {text.length > characterLimit && (
-            <Text className='text-purple-600 mt-1'>
+            <Text className='mt-1' style={{ color: accent }}>
               {isOpen ? t("item_card.show_less") : t("item_card.show_more")}
             </Text>
           )}

@@ -191,6 +191,27 @@ describe("usePlayMedia", () => {
     expect(mockSyncPlayItems).not.toHaveBeenCalled();
   });
 
+  // A long press on a downloaded film: the group streams the server's.
+  test("a group takes a downloaded video the server has too", async () => {
+    mockSyncPlayEnabled = true;
+    const { result } = await renderHook(() => usePlayMedia());
+    const request = { itemId: "movie-1", offline: true };
+
+    await act(async () => {
+      await result.current(request, { hasServerCopy: true });
+    });
+    expect(mockSyncPlayItems).toHaveBeenCalledWith(["movie-1"], 0, 0);
+
+    await act(async () => {
+      await result.current(request);
+    });
+    expect(mockSyncPlayItems).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      "syncplay.title",
+      "syncplay.online_video_only",
+    );
+  });
+
   test("keeps live television out of a synchronized video group", async () => {
     mockSyncPlayEnabled = true;
     await play({ Id: "channel-1", Type: "TvChannel" });

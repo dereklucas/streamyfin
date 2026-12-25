@@ -1,32 +1,27 @@
 import { Feather, Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
 import { LinearGradient } from "expo-linear-gradient";
-import { useAtom, useAtomValue, useStore } from "jotai";
+import { useAtomValue, useStore } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Platform, TouchableOpacity, View } from "react-native";
+import { Alert, TouchableOpacity, View } from "react-native";
 import Animated, {
   cancelAnimation,
-  Easing,
   interpolate,
-  interpolateColor,
-  useAnimatedReaction,
   useAnimatedStyle,
-  useDerivedValue,
   useSharedValue,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { SheetScrollView } from "@/components/common/SheetContent";
 import {
   PLAY_STARTING_DELAY,
   PLAY_STARTING_OPACITY,
   PLAY_STARTING_SWEEP_DURATION,
 } from "@/constants/Playback";
+import { BRAND_INK, BRAND_MARIGOLD } from "@/constants/TitleColor";
 import { useActionSheet } from "@/hooks/useActionSheet";
 import useRouter from "@/hooks/useAppRouter";
 import { useHaptic } from "@/hooks/useHaptic";
-import type { ThemeColors } from "@/hooks/useImageColorsReturn";
 import { usePlayMedia } from "@/hooks/usePlayMedia";
 import {
   CastMediaPlayerState,
@@ -35,12 +30,10 @@ import {
   useRemoteTarget,
 } from "@/modules/mpv-player/src/cast";
 import { getDownloadedItemById } from "@/providers/Downloads/database";
-import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useNativePlayer } from "@/providers/NativePlayerProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
-import { itemThemeColorAtom } from "@/utils/atoms/primaryColor";
 import { useSettings } from "@/utils/atoms/settings";
 import { toBitrateRequest } from "@/utils/bitrate";
 import { parseReceiverCustomData } from "@/utils/cast/jellyfinReceiver";
@@ -55,25 +48,26 @@ import {
 import { logAndCaptureError } from "@/utils/log";
 import type { PlayRequest } from "@/utils/nativePlayer/playRequest";
 import { playWithCompleteItem } from "@/utils/nativePlayer/playWithCompleteItem";
+import { playLabel } from "@/utils/playLabel";
 import { openRemotePlayer } from "@/utils/remotePlayer/openRemotePlayer";
 import { playOnRemote } from "@/utils/remotePlayer/playOnRemote";
-import { formatDuration, runtimeTicksToMinutes } from "@/utils/time";
-import { Button } from "./Button";
+import { formatDuration } from "@/utils/time";
 import { Text } from "./common/Text";
 import type { SelectedOptions } from "./ItemContent";
 
 interface Props extends React.ComponentProps<typeof TouchableOpacity> {
   item: BaseItemDto;
   selectedOptions: SelectedOptions;
-  colors?: ThemeColors;
+  /** The title's colour. Its text is always the brand's ink. */
+  color?: string;
+  /** On a show's page the button says which episode it plays. */
+  namesEpisode?: boolean;
   /** The item holds everything the player reads, so it is handed over instead of fetched again. */
   itemIsComplete?: boolean;
   /** Waits for the complete item when it has not arrived yet; null or a failure leaves it to the player. */
   loadCompleteItem?: () => Promise<BaseItemDto | null>;
 }
 
-const ANIMATION_DURATION = 500;
-const MIN_PLAYBACK_WIDTH = 15;
 /** The light band's width, in percent of the button. */
 const SWEEP_BAND_WIDTH = 40;
 
@@ -126,7 +120,8 @@ const StartingSweep: React.FC = () => {
 export const PlayButton: React.FC<Props> = ({
   item,
   selectedOptions,
-  colors,
+  color = BRAND_MARIGOLD,
+  namesEpisode,
   disabled,
   itemIsComplete,
   loadCompleteItem,
@@ -136,21 +131,9 @@ export const PlayButton: React.FC<Props> = ({
   const target = useRemoteTarget();
   const mediaStatus = useCastMediaStatus();
   const { t } = useTranslation();
-  const { showModal, hideModal } = useGlobalModal();
-
-  const [globalColorAtom] = useAtom(itemThemeColorAtom);
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
 
-  // Use colors prop if provided, otherwise fallback to global atom
-  const effectiveColors = colors || globalColorAtom;
-
-  const startWidth = useSharedValue(0);
-  const targetWidth = useSharedValue(0);
-  const endColor = useSharedValue(effectiveColors);
-  const startColor = useSharedValue(effectiveColors);
-  const widthProgress = useSharedValue(0);
-  const colorChangeProgress = useSharedValue(0);
   const { settings } = useSettings();
   const lightHapticFeedback = useHaptic("light");
   const playMedia = usePlayMedia();
@@ -400,97 +383,21 @@ export const PlayButton: React.FC<Props> = ({
         ? getDownloadedItemById(item.Id)
         : undefined;
 
-      // If already in offline mode, play downloaded file directly
-      if (isOffline && downloadedItem) {
-        await playDownload();
-        return;
-      }
-
       // The button announces the target: the phone's copy matters only to a play here.
       const playsHere =
         resolvePlay({ target, offline: isOffline, longPress }).where === "here";
 
-      // If online but file is downloaded, ask user which version to play
-      if (downloadedItem && playsHere) {
-        if (Platform.OS === "android") {
-          // Show bottom sheet for Android
-          showModal(
-            // Scrolls, so a short window still reaches the second button.
-            <SheetScrollView>
-              <View className='pb-6'>
-                <Text className='text-2xl font-bold mb-2'>
-                  {t("player.downloaded_file_title")}
-                </Text>
-                <Text className='opacity-70 text-base'>
-                  {t("player.downloaded_file_message")}
-                </Text>
-              </View>
-              <View className='space-y-3'>
-                <Button
-                  onPress={() => {
-                    hideModal();
-                    void playDownload();
-                  }}
-                  color='purple'
-                >
-                  {t("player.play_downloaded_file")}
-                </Button>
-                <Button
-                  onPress={() => {
-                    hideModal();
-                    handleNormalPlayFlow(positionTicks, longPress);
-                  }}
-                  color='white'
-                  variant='border'
-                >
-                  {t("player.stream_file")}
-                </Button>
-              </View>
-            </SheetScrollView>,
-            { enablePanDownToClose: true },
-          );
-        } else {
-          // Show alert for iOS
-          Alert.alert(
-            t("player.downloaded_file_title"),
-            t("player.downloaded_file_message"),
-            [
-              {
-                text: t("player.downloaded_file_yes"),
-                onPress: () => {
-                  void playDownload();
-                },
-                isPreferred: true,
-              },
-              {
-                text: t("player.downloaded_file_no"),
-                onPress: () => {
-                  handleNormalPlayFlow(positionTicks, longPress);
-                },
-              },
-              {
-                text: t("player.downloaded_file_cancel"),
-                style: "cancel",
-              },
-            ],
-          );
-        }
+      // The copy on this device, always. A group plays from the server, which
+      // is the one place it cannot stand in.
+      if (downloadedItem && (isOffline || (playsHere && !inSyncPlayGroup))) {
+        await playDownload();
         return;
       }
 
       // If not downloaded, proceed with normal flow
       handleNormalPlayFlow(positionTicks, longPress);
     },
-    [
-      item,
-      target,
-      isOffline,
-      playHere,
-      handleNormalPlayFlow,
-      t,
-      showModal,
-      hideModal,
-    ],
+    [item, target, isOffline, playHere, handleNormalPlayFlow, inSyncPlayGroup],
   );
 
   // The receiver plays this very item (its custom data names it; a finished one is idle): Play there is its remote.
@@ -634,89 +541,7 @@ export const PlayButton: React.FC<Props> = ({
   const downloadHere =
     destination.where === "here" && destination.reason === "download";
 
-  const derivedTargetWidth = useDerivedValue(() => {
-    if (!item?.RunTimeTicks) return 0;
-    const userData = item.UserData;
-    if (userData?.PlaybackPositionTicks) {
-      return userData.PlaybackPositionTicks > 0
-        ? Math.max(
-            (userData.PlaybackPositionTicks / item.RunTimeTicks) * 100,
-            MIN_PLAYBACK_WIDTH,
-          )
-        : 0;
-    }
-    return 0;
-  }, [item]);
-
-  useAnimatedReaction(
-    () => derivedTargetWidth.value,
-    (newWidth) => {
-      targetWidth.value = newWidth;
-      widthProgress.value = 0;
-      widthProgress.value = withTiming(1, {
-        duration: ANIMATION_DURATION,
-        easing: Easing.bezier(0.7, 0, 0.3, 1.0),
-      });
-    },
-  );
-
-  useAnimatedReaction(
-    () => effectiveColors,
-    (newColor) => {
-      endColor.value = newColor;
-      colorChangeProgress.value = 0;
-      colorChangeProgress.value = withTiming(1, {
-        duration: ANIMATION_DURATION,
-        easing: Easing.bezier(0.9, 0, 0.31, 0.99),
-      });
-    },
-  );
-
-  useEffect(() => {
-    const timeout_2 = setTimeout(() => {
-      startColor.value = effectiveColors;
-      startWidth.value = targetWidth.value;
-    }, ANIMATION_DURATION);
-
-    return () => {
-      clearTimeout(timeout_2);
-    };
-  }, [effectiveColors, item]);
-
-  /**
-   * ANIMATED STYLES
-   */
-  const animatedAverageStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(
-      colorChangeProgress.value,
-      [0, 1],
-      [startColor.value.primary, endColor.value.primary],
-    ),
-  }));
-
-  const animatedPrimaryStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(
-      colorChangeProgress.value,
-      [0, 1],
-      [startColor.value.primary, endColor.value.primary],
-    ),
-  }));
-
-  const animatedWidthStyle = useAnimatedStyle(() => ({
-    width: `${interpolate(
-      widthProgress.value,
-      [0, 1],
-      [startWidth.value, targetWidth.value],
-    )}%`,
-  }));
-
-  const animatedTextStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(
-      colorChangeProgress.value,
-      [0, 1],
-      [startColor.value.text, endColor.value.text],
-    ),
-  }));
+  const label = targetLabel ?? playLabel(t, item, { namesEpisode });
 
   // A send to the target stays open to a long press: Play here is the way out of a stuck one.
   const pressable = !!item && !disabled && (!starting || starting.toTarget);
@@ -731,7 +556,7 @@ export const PlayButton: React.FC<Props> = ({
         accessibilityHint={t("accessibility.play_hint")}
         // Where a press plays, for screen readers. Always a value: React Native Android clears the whole
         // content description, label included, once it turns undefined.
-        accessibilityValue={{ text: targetLabel ?? "" }}
+        accessibilityValue={{ text: label }}
         accessibilityActions={
           targetLabel
             ? [{ name: "longpress", label: t("player.play_here") }]
@@ -745,73 +570,43 @@ export const PlayButton: React.FC<Props> = ({
         onLongPress={destination.where === "here" ? undefined : onLongPress}
         className={"relative"}
       >
-        <View className='absolute w-full h-full top-0 left-0 rounded-full z-10 overflow-hidden'>
-          <Animated.View
-            style={[
-              animatedPrimaryStyle,
-              animatedWidthStyle,
-              {
-                height: "100%",
-              },
-            ]}
-          />
+        <View
+          style={{ backgroundColor: color }}
+          className='absolute w-full h-full top-0 left-0 rounded-full overflow-hidden'
+        >
           {starting && <StartingSweep />}
         </View>
 
-        <Animated.View
-          style={[animatedAverageStyle, { opacity: 0.5 }]}
-          className='absolute w-full h-full top-0 left-0 rounded-full'
-        />
+        {/* Shrinks to the pill: a receiver's name can be long, and the glyphs stay beside it. */}
         <View
-          style={{
-            borderWidth: 1,
-            borderColor: effectiveColors.primary,
-            borderStyle: "solid",
-          }}
-          className='flex flex-row items-center justify-center bg-transparent rounded-full z-20 h-12 w-full '
+          className='flex flex-row items-center justify-center rounded-full h-12 w-full px-4'
+          style={{ gap: 8 }}
         >
-          {/* Shrinks to the pill: a receiver's name can be long, and the glyphs stay beside it. */}
-          <View
-            className='flex flex-row items-center space-x-2 px-4'
-            style={{ flexShrink: 1, maxWidth: "100%" }}
+          <Ionicons name='play' size={18} color={BRAND_INK} />
+          <Text
+            numberOfLines={1}
+            style={{
+              color: BRAND_INK,
+              fontSize: 16,
+              fontWeight: "600",
+              flexShrink: 1,
+            }}
           >
-            <Animated.Text
-              numberOfLines={1}
-              style={[animatedTextStyle, { fontWeight: "bold", flexShrink: 1 }]}
-            >
-              {targetLabel ?? (
-                <>
-                  {runtimeTicksToMinutes(
-                    (item?.RunTimeTicks || 0) -
-                      (item?.UserData?.PlaybackPositionTicks || 0),
-                  )}
-                  {(item?.UserData?.PlaybackPositionTicks || 0) > 0 && " left"}
-                </>
-              )}
-            </Animated.Text>
-            <Animated.Text style={animatedTextStyle}>
-              <Ionicons name='play-circle' size={24} />
-            </Animated.Text>
-            {targetLabel && (
-              <Animated.Text
-                testID='play-button-cast'
-                style={animatedTextStyle}
-              >
-                <Feather name='cast' size={22} />
-              </Animated.Text>
-            )}
-            {/* In a group a play here is for everyone in it. Downloads stay
+            {label}
+          </Text>
+          {targetLabel && (
+            <View testID='play-button-cast'>
+              <Feather name='cast' size={20} color={BRAND_INK} />
+            </View>
+          )}
+          {/* In a group a play here is for everyone in it. Downloads stay
               solo, and a press for a target leaves the group alone, so
               both keep the plain button. */}
-            {inSyncPlayGroup && !isOffline && !targetLabel && (
-              <Animated.Text
-                testID='play-button-syncplay'
-                style={animatedTextStyle}
-              >
-                <Ionicons name='people' size={22} />
-              </Animated.Text>
-            )}
-          </View>
+          {inSyncPlayGroup && !isOffline && !targetLabel && (
+            <View testID='play-button-syncplay'>
+              <Ionicons name='people' size={20} color={BRAND_INK} />
+            </View>
+          )}
         </View>
       </TouchableOpacity>
       {downloadHere && (

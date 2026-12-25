@@ -13,6 +13,7 @@ import type React from "react";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { TouchableOpacity, View } from "react-native";
+import { useAccentColor } from "@/components/title/TitleStyle";
 import { useReadableInsets } from "@/hooks/useReadableInsets";
 import { formatBitrate } from "@/utils/bitrate";
 import { getStreamFrameRate } from "@/utils/jellyfin/media/getStreamFrameRate";
@@ -28,15 +29,18 @@ export const ItemTechnicalDetails: React.FC<Props> = ({ source }) => {
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
   const insets = useReadableInsets();
+  const accent = useAccentColor();
 
   return (
     <View className='px-4 mt-2 mb-4'>
-      <Text className='text-lg font-bold mb-4'>{t("item_card.video")}</Text>
+      <Text brandRole='heading' className='text-lg font-bold mb-4'>
+        {t("item_card.video")}
+      </Text>
       <TouchableOpacity onPress={() => bottomSheetModalRef.current?.present()}>
         <View className='flex flex-row space-x-2'>
           <VideoStreamInfo source={source} />
         </View>
-        <Text className='text-purple-600'>{t("item_card.more_details")}</Text>
+        <Text style={{ color: accent }}>{t("item_card.more_details")}</Text>
       </TouchableOpacity>
       <BottomSheetModal
         ref={bottomSheetModalRef}

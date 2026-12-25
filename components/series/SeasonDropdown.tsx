@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -144,6 +145,12 @@ export const SeasonDropdown: React.FC<Props> = ({
                     seasonIndex,
                   )}
             </Text>
+            <Ionicons
+              name='chevron-down'
+              size={16}
+              color='white'
+              style={{ marginLeft: 6 }}
+            />
           </View>
         </TouchableOpacity>
       }

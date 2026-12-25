@@ -4,39 +4,37 @@ import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, useWindowDimensions, View } from "react-native";
-import { AddToFavorites } from "@/components/AddToFavorites";
 import { OutputButton } from "@/components/cast/OutputButton";
 import {
   SingleItemDownloadedIcon,
   SingleItemDownloadIcon,
 } from "@/components/common/DownloadIcons";
-import {
-  HeaderButton,
-  HeaderButtonGroup,
-} from "@/components/common/HeaderButton";
-import { HeaderIcon } from "@/components/common/HeaderIcon";
+import { HeaderButtonGroup } from "@/components/common/HeaderButton";
 import { Image } from "@/components/common/ServerImage";
 import { DownloadItems } from "@/components/DownloadItem";
+import { ItemCredits } from "@/components/item/ItemCredits";
+import { ItemPeopleSections } from "@/components/item/ItemPeopleSections";
 import { ParallaxScrollView } from "@/components/ParallaxPage";
 import { SimilarItems } from "@/components/SimilarItems";
-import { NextUp } from "@/components/series/NextUp";
 import {
   SeasonPicker,
   seasonIndexAtom,
 } from "@/components/series/SeasonPicker";
-import { SeriesHeader } from "@/components/series/SeriesHeader";
 import { TVSeriesPage } from "@/components/series/TVSeriesPage";
 import { useSeriesQueries } from "@/components/series/useSeriesQueries";
-import { SyncPlayButton } from "@/components/syncplay/SyncPlayButton";
-import { LOGO_HEIGHT } from "@/constants/Images";
+import { ShowPlayButton } from "@/components/title/ShowPlayButton";
+import { TitleActions } from "@/components/title/TitleActions";
+import { TitleLogo } from "@/components/title/TitleLogo";
+import { TitleMenu } from "@/components/title/TitleMenu";
+import { TitleStyle } from "@/components/title/TitleStyle";
 import { useLeaveWhenGone } from "@/hooks/useLeaveWhenGone";
 import { useRevealWhenReady } from "@/hooks/useRevealWhenReady";
-import { playableQueueItems, useShuffleQueue } from "@/hooks/useShuffleQueue";
+import { useSeriesPlaybackTarget } from "@/hooks/useSeriesPlaybackTarget";
+import { useTitleColor } from "@/hooks/useTitleColor";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { OfflineModeProvider } from "@/providers/OfflineModeProvider";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { storage } from "@/utils/mmkv";
-import { getSeriesPlaybackTarget } from "@/utils/seriesPlaybackTarget";
 import { detailHeaderHeight } from "@/utils/tabletLayout";
 
 /** The longest the show page's body waits for its sections before showing. */
@@ -74,7 +72,6 @@ const page: React.FC = () => {
   }, [seasonIndex]);
 
   const [api] = useAtom(apiAtom);
-  const { startShuffle } = useShuffleQueue();
 
   // The series and its episodes, from the server or, offline, from the
   // downloads. Covered by components/series/useSeriesQueries.test.tsx.
@@ -83,20 +80,22 @@ const page: React.FC = () => {
     isOffline,
   );
 
+  const { episode: nextEpisode, isSettled: isNextSettled } =
+    useSeriesPlaybackTarget(seriesId, allEpisodes, isOffline);
+  const titleColor = useTitleColor(item, nextEpisode ?? allEpisodes?.[0]);
+
   // Offline, the series is nothing but its downloaded episodes, so the series
   // query answers null once the last one is deleted. There is nothing left to
   // show here: go back to the downloads instead of leaving an empty screen.
   useLeaveWhenGone(isOffline && item === null);
 
-  // The body (Next up, the season and its episodes) fills in from several
-  // requests, each moving the rest as it landed. It stays invisible, loading,
-  // until they have settled, then shows whole (hooks/useRevealWhenReady).
-  const [nextUpSettled, setNextUpSettled] = useState(false);
+  // The body (the season and its episodes) fills in from several requests, each
+  // moving the rest as it landed. It stays invisible, loading, until they have
+  // settled, then shows whole (hooks/useRevealWhenReady).
   const [seasonSettled, setSeasonSettled] = useState(false);
-  const onNextUpSettled = useCallback(() => setNextUpSettled(true), []);
   const onSeasonSettled = useCallback(() => setSeasonSettled(true), []);
   const bodyRevealed = useRevealWhenReady(
-    [isOffline || nextUpSettled, seasonSettled],
+    [isNextSettled, seasonSettled],
     SHOW_PAGE_REVEAL_TIMEOUT_MS,
   );
 
@@ -117,15 +116,6 @@ const page: React.FC = () => {
       height: headerHeight,
     });
   }, [isOffline, base64Image, api, item, windowWidth, headerHeight]);
-
-  const logoUrl = useMemo(() => {
-    if (isOffline) {
-      return null; // No logo in offline mode
-    }
-    return getItemImageUrl(api, item, "logo", {
-      height: LOGO_HEIGHT,
-    });
-  }, [isOffline, api, item]);
 
   useEffect(() => {
     if (requestedSeasonIndex === undefined) {
@@ -149,62 +139,37 @@ const page: React.FC = () => {
     });
   }, [allEpisodes, requestedSeasonIndex, seriesId, setSeasonIndexState]);
 
-  const initialSeasonIndex = useMemo(() => {
-    if (requestedSeasonIndex !== undefined) return requestedSeasonIndex;
-    return (
-      getSeriesPlaybackTarget(allEpisodes ?? [])?.ParentIndexNumber ?? undefined
-    );
-  }, [allEpisodes, requestedSeasonIndex]);
+  const initialSeasonIndex =
+    requestedSeasonIndex ?? nextEpisode?.ParentIndexNumber ?? undefined;
 
   useEffect(() => {
-    // The TV page has its own Shuffle button, with a choice of season.
-    // startShuffle is covered by hooks/useLibraryPlayQueue.test.tsx.
-    // Counted the way the queue is built: a series of placeholders for
-    // missing episodes has nothing to shuffle, and one episode is no shuffle.
-    const shuffleButton =
-      !Platform.isTV &&
-      allEpisodes &&
-      playableQueueItems(allEpisodes).length > 1 ? (
-        <HeaderButton
-          onPress={() => startShuffle(allEpisodes, { isOffline })}
-          accessibilityRole='button'
-          accessibilityLabel={t("player.shuffle")}
-        >
-          <HeaderIcon name='shuffle' />
-        </HeaderButton>
-      ) : null;
-
-    // The other header buttons need the server; shuffling downloads does not.
-    if (isOffline) {
-      navigation.setOptions({
-        headerRight: () => shuffleButton,
-      });
-      return;
-    }
-
+    // The TV page has these as buttons of its own.
+    if (Platform.isTV) return;
     navigation.setOptions({
       headerRight: () =>
         !isLoading && item && allEpisodes && allEpisodes.length > 0 ? (
           <HeaderButtonGroup>
-            {!Platform.isTV && <OutputButton offline={isOffline} />}
-            {shuffleButton}
-            {!Platform.isTV && !isOffline && (
-              <SyncPlayButton items={allEpisodes} title={item.Name} />
+            {!isOffline && (
+              <>
+                <OutputButton offline={isOffline} />
+                <DownloadItems
+                  size='large'
+                  title={t("item_card.download.download_series")}
+                  items={allEpisodes}
+                  MissingDownloadIconComponent={SingleItemDownloadIcon}
+                  DownloadedIconComponent={SingleItemDownloadedIcon}
+                />
+              </>
             )}
-            <AddToFavorites item={item} />
-            {!Platform.isTV && (
-              <DownloadItems
-                size='large'
-                title={t("item_card.download.download_series")}
-                items={allEpisodes}
-                MissingDownloadIconComponent={SingleItemDownloadIcon}
-                DownloadedIconComponent={SingleItemDownloadedIcon}
-              />
-            )}
+            <TitleMenu
+              item={item}
+              episodes={allEpisodes}
+              isOffline={isOffline}
+            />
           </HeaderButtonGroup>
         ) : null,
     });
-  }, [allEpisodes, isLoading, item, isOffline, startShuffle]);
+  }, [allEpisodes, isLoading, item, isOffline, navigation, t]);
 
   if (!item) return null;
 
@@ -224,62 +189,61 @@ const page: React.FC = () => {
 
   return (
     <OfflineModeProvider isOffline={isOffline}>
-      <ParallaxScrollView
-        headerHeight={headerHeight}
-        headerImage={
-          backdropUrl ? (
-            <Image
-              source={{
-                uri: backdropUrl,
-              }}
-              style={{
-                width: "100%",
-                height: "100%",
-              }}
-            />
-          ) : (
-            <View
-              style={{
-                width: "100%",
-                height: "100%",
-                backgroundColor: "#1a1a1a",
-              }}
-            />
-          )
-        }
-        logo={
-          logoUrl ? (
-            <Image
-              source={{
-                uri: logoUrl,
-              }}
-              style={{
-                height: LOGO_HEIGHT,
-                width: "100%",
-              }}
-              contentFit='contain'
-            />
-          ) : undefined
-        }
-      >
-        <View className='flex flex-col pt-4'>
-          <SeriesHeader item={item} />
-          <View style={{ opacity: bodyRevealed ? 1 : 0 }}>
-            {/* Spaces itself, and leaves no gap when it hides. */}
-            {!isOffline && (
-              <NextUp seriesId={seriesId} onSettled={onNextUpSettled} />
-            )}
-            {allEpisodes !== undefined && (
-              <SeasonPicker
-                item={item}
-                initialSeasonIndex={initialSeasonIndex}
-                onSettled={onSeasonSettled}
+      <TitleStyle accent={titleColor}>
+        <ParallaxScrollView
+          headerHeight={headerHeight}
+          headerImage={
+            backdropUrl ? (
+              <Image
+                source={{
+                  uri: backdropUrl,
+                }}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                }}
               />
-            )}
+            ) : (
+              <View
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  backgroundColor: "#1a1a1a",
+                }}
+              />
+            )
+          }
+          logo={<TitleLogo item={item} />}
+        >
+          <View className='flex flex-col pt-2'>
+            <TitleActions
+              item={item}
+              playing={nextEpisode}
+              episodes={allEpisodes}
+            >
+              <ShowPlayButton
+                episode={nextEpisode}
+                isSettled={isNextSettled}
+                color={titleColor}
+              />
+            </TitleActions>
+            <View style={{ opacity: bodyRevealed ? 1 : 0 }}>
+              {/* It opens on the next episode's season, so it waits for it. */}
+              {allEpisodes !== undefined && (isNextSettled || bodyRevealed) && (
+                <SeasonPicker
+                  item={item}
+                  initialSeasonIndex={initialSeasonIndex}
+                  playingId={nextEpisode?.Id}
+                  onSettled={onSeasonSettled}
+                />
+              )}
+            </View>
+            {!isOffline && <SimilarItems item={item} className='mt-4 mb-4' />}
+            <ItemCredits people={item.People} className='px-4 mb-4' />
+            <ItemPeopleSections item={item} />
           </View>
-          {!isOffline && <SimilarItems item={item} className='mt-4' />}
-        </View>
-      </ParallaxScrollView>
+        </ParallaxScrollView>
+      </TitleStyle>
     </OfflineModeProvider>
   );
 };

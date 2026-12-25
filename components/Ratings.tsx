@@ -41,7 +41,7 @@ export const Ratings: React.FC<Props> = ({ item, className, ...props }) => {
       )}
       {item.CriticRating && (
         <Badge
-          text={item.CriticRating}
+          text={`${item.CriticRating}%`}
           variant='gray'
           iconLeft={
             <Image

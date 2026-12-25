@@ -27,6 +27,12 @@ export const TABLET_PLAY_ROW_MAX_WIDTH = 420;
 export const TABLET_OVERVIEW_CHARACTER_LIMIT = 600;
 
 /**
+ * The same with the tablet upright, where the overview shares its width with
+ * the Play button: about as tall as the buttons beside it.
+ */
+export const TABLET_UPRIGHT_OVERVIEW_CHARACTER_LIMIT = 320;
+
+/**
  * How much larger than on a phone the cards of a horizontal row are on a
  * tablet. At the phone's size a 13" iPad drew eleven small posters to a row,
  * each smaller than the same poster in a grid.

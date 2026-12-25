@@ -3,6 +3,7 @@ import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { View, type ViewStyle } from "react-native";
 import type { CardData } from "@/components/cards/CardData";
 import { CardPill } from "@/components/cards/CardPill";
@@ -31,6 +32,7 @@ export const SeasonEpisodesCarousel: React.FC<Props> = ({
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
   const router = useRouter();
+  const { t } = useTranslation();
   const isOffline = useOfflineMode();
   // Read the live (cached) downloads DB inside the query rather than the
   // provider's downloadedItems snapshot, so refetches after
@@ -86,6 +88,7 @@ export const SeasonEpisodesCarousel: React.FC<Props> = ({
     <View style={[containerStyle, style]}>
       <CardRow
         enableActionSheet
+        title={t("item_card.episodes")}
         kind='wide'
         items={episodes ?? []}
         slots={slots}

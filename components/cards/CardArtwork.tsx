@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
+import { useAccentColor } from "@/components/title/TitleStyle";
 import { Colors } from "@/constants/Colors";
 import { POSTER_IMAGE_TRANSITION } from "@/constants/Values";
 import type { CardData } from "./CardData";
@@ -39,6 +40,7 @@ export const CardArtwork: React.FC<Props> = ({
   overlay,
 }) => {
   const { t } = useTranslation();
+  const accent = useAccentColor();
   const progress = Math.min(Math.max(card.progress ?? 0, 0), 1);
   const unplayed = card.unplayedCount ?? 0;
   // A live program has no unplayed count to show, so LIVE takes the corner.
@@ -92,7 +94,7 @@ export const CardArtwork: React.FC<Props> = ({
             style={{
               height: 3,
               width: `${progress * 100}%`,
-              backgroundColor: Colors.primary,
+              backgroundColor: accent,
             }}
           />
         </View>
@@ -110,7 +112,7 @@ export const CardArtwork: React.FC<Props> = ({
             borderRadius: 10,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: card.live ? Colors.live : Colors.primary,
+            backgroundColor: card.live ? Colors.live : accent,
           }}
         >
           <Text style={{ fontSize: 11, fontWeight: "700" }}>{badgeLabel}</Text>
@@ -125,7 +127,7 @@ export const CardArtwork: React.FC<Props> = ({
               width: 13,
               height: 13,
               borderRadius: 6.5,
-              backgroundColor: Colors.primary,
+              backgroundColor: accent,
             }}
           />
         )

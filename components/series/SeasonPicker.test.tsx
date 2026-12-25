@@ -47,35 +47,55 @@ jest.mock("@/providers/JellyfinProvider", () => {
 jest.mock("@/providers/OfflineModeProvider", () => ({
   useOfflineMode: () => mockOffline,
 }));
-// The rows and their menus are not what is under test; an episode shows up
-// as its name.
-jest.mock("../cards/useItemCardBehavior", () => ({
-  useItemCardBehavior: ({ cards }: { cards: unknown[] }) => ({
-    cards,
-    handlePress: () => {},
-    handleLongPress: undefined,
-    actionSheet: null,
-  }),
-}));
-jest.mock("../cards/CardListRow", () => ({
-  CardListRow: ({ card }: { card: { title?: string } }) => {
-    const { Text: RowText } = jest.requireActual("react-native");
-    const { useEffect } = jest.requireActual("react");
+// The row itself is not what is under test; an episode shows up as its name.
+const mockEpisodeRow: { scrollToId?: string } = {};
+jest.mock("../cards/CardRow", () => {
+  const { Text, View } = jest.requireActual("react-native");
+  const { useEffect } = jest.requireActual("react");
+  type MockCard = { id: string; title?: string; subtitle?: string };
+  const Row = ({ card }: { card: MockCard }) => {
     useEffect(() => {
       mockRowMounts.push(card.title ?? "");
     }, []);
-    return <RowText>{card.title}</RowText>;
-  },
-}));
-jest.mock("../Loader", () => ({
-  Loader: () => {
-    const { useEffect } = jest.requireActual("react");
+    return (
+      <>
+        <Text>{card.title}</Text>
+        <Text>{card.subtitle}</Text>
+      </>
+    );
+  };
+  const Loading = () => {
     useEffect(() => {
       mockLoaderMounts++;
     }, []);
-    return null;
-  },
-}));
+    return <View testID='season-episodes-loading' />;
+  };
+  return {
+    CardRow: ({
+      cards,
+      slots,
+      loading,
+      emptyText,
+      scrollToId,
+    }: {
+      cards: MockCard[];
+      slots: { overlay: (card: MockCard) => React.ReactNode };
+      loading: boolean;
+      emptyText: string;
+      scrollToId?: string;
+    }) => {
+      mockEpisodeRow.scrollToId = scrollToId;
+      if (loading) return <Loading />;
+      if (cards.length === 0) return <Text>{emptyText}</Text>;
+      return cards.map((card) => (
+        <View key={card.id}>
+          <Row card={card} />
+          {slots.overlay(card)}
+        </View>
+      ));
+    },
+  };
+});
 jest.mock("../DownloadItem", () => ({
   DownloadItems: ({
     items,
@@ -98,13 +118,13 @@ jest.mock("../DownloadItem", () => ({
       <MissingDownloadIconComponent />
     );
   },
-  DownloadSingleItem: () => null,
 }));
 jest.mock("@/components/common/HeaderIcon", () => ({
-  HeaderIcon: ({ name }: { name: string }) => {
+  HeaderIcon: ({ name, tintColor }: { name: string; tintColor?: string }) => {
     const { useEffect } = jest.requireActual("react");
     useEffect(() => {
-      if (name !== "downloaded") return;
+      // The season's own mark is tinted; the white one is on an episode.
+      if (name !== "downloaded" || !tintColor) return;
       mockIconMounts++;
       mockLiveIcons++;
       return () => {
@@ -151,7 +171,10 @@ const episode = (season: number, name: string): DownloadedItem =>
     },
   }) as DownloadedItem;
 
-const renderPicker = async (store: ReturnType<typeof createStore>) => {
+const renderPicker = async (
+  store: ReturnType<typeof createStore>,
+  props: { playingId?: string } = {},
+) => {
   // No garbage collection timer nor retry: either keeps Jest from exiting.
   const client = new QueryClient({
     defaultOptions: {
@@ -161,7 +184,7 @@ const renderPicker = async (store: ReturnType<typeof createStore>) => {
   const tree = () => (
     <QueryClientProvider client={client}>
       <JotaiProvider store={store}>
-        <SeasonPicker item={SERIES} />
+        <SeasonPicker item={SERIES} {...props} />
       </JotaiProvider>
     </QueryClientProvider>
   );
@@ -426,6 +449,32 @@ describe("SeasonPicker online", () => {
 
     expect(mockIconMounts).toBe(mountsBeforeDownload);
     expect(mockLiveIcons).toBe(1);
+  });
+
+  test("an episode says its number and length, and that it is downloaded", async () => {
+    mockDownloads = [episode(1, "Pilot")];
+    mockShowApi.getEpisodes.mockResolvedValue({
+      data: {
+        Items: [
+          { ...mockDownloads[0].item, RunTimeTicks: 25 * 60 * 10_000_000 },
+          { Id: "e2", Name: "Second", ParentIndexNumber: 1, IndexNumber: 2 },
+        ],
+        TotalRecordCount: 2,
+      },
+    });
+    const store = createStore();
+    store.set(userAtom, { Id: "user" });
+    store.set(seasonIndexAtom, { [SERIES.Id!]: 1 });
+
+    await renderPicker(store, { playingId: "e2" });
+
+    expect(await screen.findByText("S1:E1, 25m")).toBeTruthy();
+    expect(screen.getByText("S1:E2")).toBeTruthy();
+    expect(
+      screen.getByTestId("episode-downloaded-episode-1-Pilot"),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("episode-downloaded-e2")).toBeNull();
+    expect(mockEpisodeRow.scrollToId).toBe("e2");
   });
 
   test("episodes that failed to load say so, not an empty season", async () => {

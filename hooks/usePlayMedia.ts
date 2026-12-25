@@ -36,6 +36,11 @@ interface PlayMediaOptions {
    * takes it rather than fetching it again.
    */
   itemIsComplete?: boolean;
+  /**
+   * An `offline` request is for a download of something the server has too: a
+   * SyncPlay group, which plays from the server, takes it all the same.
+   */
+  hasServerCopy?: boolean;
 }
 
 // Module level, not per hook: the channel grid, the guide and the Play button
@@ -91,7 +96,7 @@ export const usePlayMedia = () => {
 
       const syncPlay = syncPlayRef.current;
       if (syncPlay.enabled) {
-        if (req.offline || isLive) {
+        if ((req.offline && !options?.hasServerCopy) || isLive) {
           Alert.alert(t("syncplay.title"), t("syncplay.online_video_only"));
           return false;
         }

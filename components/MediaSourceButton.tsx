@@ -12,13 +12,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import {
-  MEDIA_OPTIONS_BUTTON_FILL_OPACITY,
-  MEDIA_OPTIONS_BUTTON_SIZE,
-} from "@/constants/Values";
-import type { ThemeColors } from "@/hooks/useImageColorsReturn";
+import { TITLE_BUTTON_BACKGROUND } from "@/constants/TitlePage";
+import { MEDIA_OPTIONS_BUTTON_SIZE } from "@/constants/Values";
 import { useSettings } from "@/utils/atoms/settings";
-import { withAlpha } from "@/utils/color";
 import { rememberSeriesTrackFromRow } from "@/utils/seriesTrackMemory";
 import { SUBTITLES_OFF } from "@/utils/subtitles/subtitleIndex";
 import { buildAudioMenu, buildSubtitleMenu } from "@/utils/subtitles/trackMenu";
@@ -41,23 +37,16 @@ interface Props extends React.ComponentProps<typeof TouchableOpacity> {
   setSelectedOptions: React.Dispatch<
     React.SetStateAction<SelectedOptions | undefined>
   >;
-  colors?: ThemeColors;
 }
 
 export const MediaSourceButton: React.FC<Props> = ({
   item,
   selectedOptions,
   setSelectedOptions,
-  colors,
 }: Props) => {
   const { t } = useTranslation();
   const { settings } = useSettings();
   const [open, setOpen] = useState(false);
-
-  const effectiveColors = colors || {
-    primary: "#7c3aed",
-    text: "#000000",
-  };
 
   useEffect(() => {
     const firstMediaSource = item?.MediaSources?.[0];
@@ -212,8 +201,7 @@ export const MediaSourceButton: React.FC<Props> = ({
     >
       <View
         style={{
-          backgroundColor: effectiveColors.primary,
-          opacity: MEDIA_OPTIONS_BUTTON_FILL_OPACITY,
+          backgroundColor: TITLE_BUTTON_BACKGROUND,
           width: size,
           height: size,
         }}
@@ -224,9 +212,9 @@ export const MediaSourceButton: React.FC<Props> = ({
         className='rounded-full z-10 items-center justify-center'
       >
         {!item ? (
-          <ActivityIndicator size='small' color={effectiveColors.text} />
+          <ActivityIndicator size='small' color='white' />
         ) : (
-          <Ionicons name='list' size={24} color={effectiveColors.text} />
+          <Ionicons name='list' size={24} color='white' />
         )}
       </View>
     </TouchableOpacity>
@@ -239,19 +227,12 @@ export const MediaSourceButton: React.FC<Props> = ({
   // button's name too.
   const label = [
     frame({ width: size, height: size }),
-    background(
-      withAlpha(effectiveColors.primary, MEDIA_OPTIONS_BUTTON_FILL_OPACITY),
-      shapes.circle(),
-    ),
+    background(TITLE_BUTTON_BACKGROUND, shapes.circle()),
     accessibilityLabel(t("item_card.media_options")),
   ];
   const nativeLabel =
     Platform.OS !== "ios" || Platform.isTV ? undefined : item ? (
-      <Image
-        systemName='list.bullet'
-        color={effectiveColors.text}
-        modifiers={label}
-      />
+      <Image systemName='list.bullet' color='white' modifiers={label} />
     ) : (
       <ProgressView modifiers={label} />
     );

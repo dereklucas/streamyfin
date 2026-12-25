@@ -25,6 +25,11 @@ jest.mock("@/hooks/usePlayMedia", () => ({
   usePlayMedia: () => mockPlayMedia,
 }));
 
+let mockDownloaded = false;
+jest.mock("@/providers/Downloads/database", () => ({
+  getDownloadedItemById: () => (mockDownloaded ? {} : undefined),
+}));
+
 const SOURCE = { Id: "source-1", MediaStreams: [] };
 const RESUME_TICKS = 25_300_000_000;
 const full = (extra: Partial<BaseItemDto> = {}): BaseItemDto => ({
@@ -46,7 +51,10 @@ const setup = async () => {
 };
 
 describe("usePlayItem", () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDownloaded = false;
+  });
 
   test("resumes where the item was left", async () => {
     const play = await setup();
@@ -99,6 +107,18 @@ describe("usePlayItem", () => {
     expect(mockPlayMedia).toHaveBeenCalledWith(
       expect.objectContaining({ itemId: "m1", offline: true }),
       expect.anything(),
+    );
+  });
+
+  test("plays the download of an item that has one", async () => {
+    mockDownloaded = true;
+    const play = await setup();
+
+    await play(full());
+
+    expect(mockPlayMedia).toHaveBeenCalledWith(
+      { itemId: "m1", offline: true, playbackPositionTicks: RESUME_TICKS },
+      { item: expect.objectContaining({ Id: "m1" }), hasServerCopy: true },
     );
   });
 });

@@ -7,7 +7,7 @@ import {
   type NativeContextMenuAction,
 } from "@/components/common/NativeContextMenu";
 import { Text } from "@/components/common/Text";
-import { Colors } from "@/constants/Colors";
+import { useAccentColor } from "@/components/title/TitleStyle";
 import { TABLET_CARD_TEXT_SCALE } from "@/constants/Tablet";
 import { CONTEXT_MENU_LONG_PRESS_GUARD_MS } from "@/constants/Values";
 import { isTabletWindow } from "@/utils/tabletLayout";
@@ -56,6 +56,7 @@ const CardComponent: React.FC<CardProps> = ({
   onMenuAction,
 }) => {
   const layout = CARD_LAYOUTS[kind];
+  const accent = useAccentColor();
   const cardWidth = width ?? layout.cardWidth;
   const height = cardWidth / (card.aspectRatio ?? layout.aspectRatio);
   const progress = Math.min(Math.max(card.progress ?? 0, 0), 1);
@@ -95,7 +96,7 @@ const CardComponent: React.FC<CardProps> = ({
           height: 3,
           borderRadius: 2,
           width: `${progress * 100}%`,
-          backgroundColor: Colors.primary,
+          backgroundColor: accent,
         }}
       />
     </View>

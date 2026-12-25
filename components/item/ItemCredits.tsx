@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { View, type ViewProps } from "react-native";
 import { Text } from "@/components/common/Text";
+import { useAccentColor } from "@/components/title/TitleStyle";
 import useRouter from "@/hooks/useAppRouter";
 import { useCreditLines } from "@/hooks/useCastCrew";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
@@ -22,6 +23,7 @@ export const ItemCredits: React.FC<Props> = ({ people, ...props }) => {
   const router = useRouter();
   const isOffline = useOfflineMode();
   const lines = useCreditLines(people);
+  const accent = useAccentColor();
 
   if (lines.length === 0) return null;
 
@@ -49,7 +51,7 @@ export const ItemCredits: React.FC<Props> = ({ people, ...props }) => {
                 {id && !isOffline ? (
                   <Text
                     accessibilityRole='link'
-                    className='text-purple-600'
+                    style={{ color: accent }}
                     onPress={() =>
                       router.push({
                         pathname: "/persons/[personId]",

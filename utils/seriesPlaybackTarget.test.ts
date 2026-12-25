@@ -42,6 +42,15 @@ describe("getSeriesPlaybackTarget", () => {
     ).toBe("first");
   });
 
+  test("starts a show with its first season, not with its specials", () => {
+    expect(
+      getSeriesPlaybackTarget([
+        episode("special", 0, false),
+        episode("pilot", 1, false),
+      ])?.Id,
+    ).toBe("pilot");
+  });
+
   test("returns undefined without episodes", () => {
     expect(getSeriesPlaybackTarget([])).toBeUndefined();
   });

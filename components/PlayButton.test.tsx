@@ -262,8 +262,7 @@ test("playing the downloaded copy does not hand it the server's item as complete
   await act(async () =>
     fireEvent.press(screen.getByLabelText("accessibility.play_button")),
   );
-  const buttons = jest.mocked(Alert.alert).mock.calls[0][2];
-  await act(async () => buttons?.[0].onPress?.());
+  expect(Alert.alert).not.toHaveBeenCalled();
   expect(mockPlayMedia).toHaveBeenCalledWith(
     expect.objectContaining({ offline: true }),
     { item },
@@ -444,7 +443,7 @@ describe("Play button while its press is starting", () => {
     await wait(1);
     expect(isBusy()).toBe(true);
     // The label and the play icon stay, with the band over them.
-    expect(screen.getByTestId("glyph-play-circle")).toBeTruthy();
+    expect(screen.getByTestId("glyph-play")).toBeTruthy();
     expect(screen.getByTestId("play-button-starting-sweep")).toBeTruthy();
   });
 
@@ -570,7 +569,7 @@ describe("Play button while its press is starting", () => {
     await press();
     await wait(PLAY_STARTING_DELAY);
     expect(isBusy()).toBe(true);
-    expect(screen.getByTestId("glyph-play-circle")).toBeTruthy();
+    expect(screen.getByTestId("glyph-play")).toBeTruthy();
     expect(JSON.stringify(screen.toJSON())).not.toContain("ActivityIndicator");
     // It lasts through the play that follows the wait.
     pendingPlay();
@@ -710,7 +709,7 @@ test("a connected receiver shows the cast glyph and no native Cast button", asyn
 test("without a receiver the pill carries the play glyph only", async () => {
   mockTarget = mockNoTarget;
   await render(<PlayButton item={item} selectedOptions={selectedOptions} />);
-  expect(screen.getByTestId("glyph-play-circle")).toBeTruthy();
+  expect(screen.getByTestId("glyph-play")).toBeTruthy();
   expect(screen.queryByTestId("play-button-cast")).toBeNull();
 });
 
@@ -991,7 +990,7 @@ test("a downloaded item opened online plays on the target without asking", async
   expect(mockShowModal).not.toHaveBeenCalled();
 });
 
-test("a play here of a downloaded item still asks which copy to play", async () => {
+test("a play here of a downloaded item plays the download, without asking", async () => {
   mockDownloaded = { item };
   await render(<PlayButton item={item} selectedOptions={selectedOptions} />);
   await act(async () =>
@@ -999,12 +998,37 @@ test("a play here of a downloaded item still asks which copy to play", async () 
   );
   const [, choose] = mockShowActionSheet.mock.calls[0];
   await act(async () => choose(0));
-  expect(Alert.alert).toHaveBeenCalledWith(
-    "player.downloaded_file_title",
-    "player.downloaded_file_message",
+  expect(mockPlayMedia).toHaveBeenCalledWith(
+    expect.objectContaining({ offline: true }),
+    { item },
+  );
+  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(loadOnReceiver).not.toHaveBeenCalled();
+});
+
+// A group plays from the server, and refuses a download.
+test("a downloaded item is streamed in a group", async () => {
+  mockTarget = mockNoTarget;
+  mockDownloaded = { item };
+  mockInGroup = true;
+  await render(<PlayButton item={item} selectedOptions={selectedOptions} />);
+  await press();
+  expect(mockPlayMedia).toHaveBeenCalledWith(
+    expect.objectContaining({ offline: false }),
     expect.anything(),
   );
-  expect(loadOnReceiver).not.toHaveBeenCalled();
+});
+
+test("on a show's page the button names its episode", async () => {
+  mockTarget = mockNoTarget;
+  await render(
+    <PlayButton
+      item={{ ...(item as object), ParentIndexNumber: 7, IndexNumber: 5 }}
+      selectedOptions={selectedOptions}
+      namesEpisode
+    />,
+  );
+  expect(screen.getByText("item_card.play_label.play_episode")).toBeTruthy();
 });
 
 const connectingTo = (target: object) => ({

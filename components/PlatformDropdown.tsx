@@ -43,6 +43,8 @@ export type ToggleOption = {
 export type ActionOption = {
   type: "action";
   label: string;
+  /** SF Symbol beside the label, on iOS. iOS 16-safe names only. */
+  systemImage?: React.ComponentProps<typeof Button>["systemImage"];
   onPress: () => void;
   disabled?: boolean;
 };
@@ -388,6 +390,7 @@ const PlatformDropdownComponent = ({
                   <Button
                     key={`action-${groupIndex}-${optionIndex}`}
                     label={option.label}
+                    systemImage={option.systemImage}
                     modifiers={option.disabled ? [disabled(true)] : undefined}
                     onPress={() => {
                       option.onPress();

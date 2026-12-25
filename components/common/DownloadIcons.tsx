@@ -1,4 +1,4 @@
-import { Colors } from "@/constants/Colors";
+import { useAccentColor } from "@/components/title/TitleStyle";
 import { SEASON_ICON_SIZE } from "@/constants/Values";
 import { HeaderIcon } from "./HeaderIcon";
 
@@ -9,7 +9,7 @@ import { HeaderIcon } from "./HeaderIcon";
  */
 export const SingleItemDownloadIcon = () => <HeaderIcon name='downloads' />;
 export const SingleItemDownloadedIcon = () => (
-  <HeaderIcon name='downloaded' tintColor={Colors.primary} />
+  <HeaderIcon name='downloaded' tintColor={useAccentColor()} />
 );
 
 /** The smaller row glyph beside the season selector, for both states. */
@@ -19,7 +19,7 @@ export const SeasonDownloadIcon = () => (
 export const SeasonDownloadedIcon = () => (
   <HeaderIcon
     name='downloaded'
-    tintColor={Colors.primary}
+    tintColor={useAccentColor()}
     size={SEASON_ICON_SIZE}
   />
 );

@@ -34,8 +34,11 @@ export const POSTER_ASPECT_RATIO = 10 / 15;
 /** The round media options button next to an item's play button, in points. */
 export const MEDIA_OPTIONS_BUTTON_SIZE = 48;
 
-/** How opaque the poster's color is under that button's symbol. */
-export const MEDIA_OPTIONS_BUTTON_FILL_OPACITY = 0.7;
+/**
+ * How long, in ms, one sheet has to slide away before another opens in its
+ * place, on Android, where both are the app's one shared sheet.
+ */
+export const SHEET_SWAP_DELAY = 300;
 
 /**
  * The row at the top of the Search screen on iOS: the Library and Discover

@@ -1,5 +1,5 @@
 import { TouchableOpacity, View } from "react-native";
-import { Colors } from "@/constants/Colors";
+import { useAccentColor } from "@/components/title/TitleStyle";
 import { Text } from "./Text";
 
 const PLACEHOLDER_COLOR = "#171717";
@@ -26,6 +26,7 @@ export const SectionHeader: React.FC<Props> = ({
   accessory,
   placeholder = false,
 }) => {
+  const accent = useAccentColor();
   if (placeholder) {
     return (
       <View
@@ -49,7 +50,9 @@ export const SectionHeader: React.FC<Props> = ({
 
   return (
     <View className='px-4 flex flex-row items-center justify-between mb-2'>
-      <Text className='text-lg font-bold text-neutral-100'>{title}</Text>
+      <Text brandRole='heading' className='text-lg font-bold text-neutral-100'>
+        {title}
+      </Text>
       {accessory}
       {shouldShowAction && (
         <TouchableOpacity
@@ -61,7 +64,7 @@ export const SectionHeader: React.FC<Props> = ({
         >
           <Text
             style={{
-              color: actionDisabled ? "rgba(255,255,255,0.4)" : Colors.primary,
+              color: actionDisabled ? "rgba(255,255,255,0.4)" : accent,
             }}
           >
             {actionLabel}

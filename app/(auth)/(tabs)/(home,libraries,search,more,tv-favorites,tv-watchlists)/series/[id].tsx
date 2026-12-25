@@ -180,7 +180,7 @@ const page: React.FC = () => {
         <TVSeriesPage
           item={item}
           allEpisodes={allEpisodes}
-          isLoading={isLoading}
+          nextEpisode={nextEpisode}
           initialSeasonIndex={initialSeasonIndex}
         />
       </OfflineModeProvider>

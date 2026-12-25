@@ -390,6 +390,12 @@ Fork conventions:
   like the native home hero), never a long press of its own. The actions are
   `utils/itemActions.ts`; the native menu is
   `components/common/NativeContextMenu.tsx`.
+- **A title's page is `components/title/`**, one design for a film, a show and
+  an episode; the TV pieces carry the `TV` prefix. The page wraps itself in
+  `TitleStyle`, which gives `Text` Cosmo's fonts (`brandRole='heading'` is
+  Fredoka, the rest Rubik, the system's for a script they lack) and turns
+  `useAccentColor()` into the title's colour. What is done now and then goes in
+  the "…" (`TitleMenu`, `TVTitleMenu`), not in the row of buttons.
 - **Builds run on GitHub Actions** (`.github/workflows/fork-ios.yml`): a push
   to `development` ships a JS update or, after a native change, a TestFlight
   build. To ship JS by hand: `eas update --branch production --platform ios

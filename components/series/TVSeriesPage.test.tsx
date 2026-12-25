@@ -1,26 +1,34 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { createStore, Provider as JotaiProvider } from "jotai";
+import { Alert } from "react-native";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { makeApi } from "@/test-utils/jellyfinApi";
 import { QueryWrapper } from "@/test-utils/queryWrapper";
-import { stubReactNative } from "@/test-utils/reactNative";
+import { settingsAtom } from "@/utils/atoms/settings";
 import { tvSeriesSeasonModalAtom } from "@/utils/atoms/tvSeriesSeasonModal";
 import { TVSeriesPage } from "./TVSeriesPage";
 
-let mockRequestMore: (() => void) | undefined;
+const mockShowSeasonModal = jest.fn();
+jest.mock("@/hooks/useTVSeriesSeasonModal", () => ({
+  useTVSeriesSeasonModal: () => ({ showSeasonModal: mockShowSeasonModal }),
+}));
 // The posters' menus can play, which opens the native player.
 jest.mock("@/hooks/usePlayMedia", () => ({ usePlayMedia: () => jest.fn() }));
-jest.mock("@/hooks/useSeerrSeriesRequest", () => ({
-  useSeerrSeriesRequest: () => mockRequestMore,
+const mockPlayItem = jest.fn();
+jest.mock("@/hooks/usePlayItem", () => ({ usePlayItem: () => mockPlayItem }));
+// The trailer, the watchlist and the menu have specs of their own.
+jest.mock("@/components/title/TVTitleActions", () => ({
+  TVTitleActions: ({ children }: React.PropsWithChildren) => children,
 }));
+jest.mock("@/components/title/TVTitleHeader", () => ({
+  TVTitleHeader: () => null,
+}));
+jest.mock("@/components/common/HeaderIcon", () => ({ HeaderIcon: () => null }));
 
-let mockScreenFocus: (() => void) | undefined;
 jest.mock("expo-router", () => ({
   useSegments: () => ["(auth)", "(tabs)", "(home)"],
-  useFocusEffect: (callback: () => void) => {
-    mockScreenFocus = callback;
-  },
+  useFocusEffect: () => {},
 }));
 jest.mock(
   "@/hooks/useAppRouter",
@@ -47,9 +55,6 @@ jest.mock(
   () => jest.requireActual("@/test-utils/stubModules").emptyTVTypographyModule,
 );
 jest.mock("@/hooks/useTVThemeMusic", () => ({ useTVThemeMusic: () => {} }));
-jest.mock("@/hooks/useShuffleQueue", () => ({
-  useShuffleQueue: () => ({ startShuffle: jest.fn() }),
-}));
 
 // The TV button's focus animation reaches the inactivity chain; the press
 // and the disabled prop are what is under test.
@@ -61,9 +66,6 @@ jest.mock("@/components/tv/hooks/useTVFocusAnimation", () => ({
     animatedStyle: {},
   }),
 }));
-jest.mock("@/components/series/TVSeriesHeader", () => ({
-  TVSeriesHeader: () => null,
-}));
 jest.mock("@/components/series/TVEpisodeList", () => ({
   TVEpisodeList: () => null,
 }));
@@ -72,9 +74,6 @@ jest.mock("@/components/TVSimilarItems", () => ({
 }));
 jest.mock("@/components/tv/TVCastCrewText", () => ({
   TVCastCrewText: () => null,
-}));
-jest.mock("@/components/tv/TVFavoriteButton", () => ({
-  TVFavoriteButton: () => null,
 }));
 jest.mock("@/components/common/ItemImage", () => ({ ItemImage: () => null }));
 // SeasonPicker is imported for its seasonIndexAtom only; its syncplay button
@@ -113,45 +112,82 @@ const EPISODES = [1, 2].map((n) => ({
   IndexNumber: 1,
 })) as BaseItemDto[];
 
-const renderPage = async (
-  store: ReturnType<typeof createStore>,
-  allEpisodes: BaseItemDto[] = [],
-) =>
+const renderPage = async (nextEpisode?: BaseItemDto, store = createStore()) =>
   render(
     <QueryWrapper>
       <JotaiProvider store={store}>
-        <TVSeriesPage item={SERIES} allEpisodes={allEpisodes} />
+        <TVSeriesPage
+          item={SERIES}
+          allEpisodes={EPISODES}
+          nextEpisode={nextEpisode}
+        />
       </JotaiProvider>
     </QueryWrapper>,
   );
-
-beforeEach(() => {
-  mockRequestMore = undefined;
+const withSeasons = () => {
+  const store = createStore();
+  store.set(apiAtom, makeApi({ Items: SEASONS }));
+  store.set(userAtom, { Id: "user-1" });
+  return store;
+};
+const started = (position: number): BaseItemDto => ({
+  ...EPISODES[1],
+  RunTimeTicks: 12_000_000_000,
+  UserData: { Key: "e", PlaybackPositionTicks: position },
 });
+const press = async (label: string) =>
+  fireEvent.press(await screen.findByText(label));
 
-describe("TVSeriesPage Request more", () => {
-  test("renders the action and forwards its press", async () => {
-    mockRequestMore = jest.fn();
-    const store = createStore();
+beforeEach(() => mockPlayItem.mockClear());
+afterEach(() => jest.restoreAllMocks());
 
-    await renderPage(store);
-    await fireEvent.press(await screen.findByText("seerr.request_more"));
-
-    expect(mockRequestMore).toHaveBeenCalledTimes(1);
+describe("TVSeriesPage Play", () => {
+  test("starts the next episode from the page itself", async () => {
+    await renderPage(started(0));
+    await press("item_card.play_label.play_episode");
+    expect(mockPlayItem).toHaveBeenCalledWith(
+      expect.objectContaining({ Id: "episode-2" }),
+      { fromStart: true, isOffline: false },
+    );
   });
 
-  test("renders no action while the hook offers none", async () => {
+  test("goes on where the episode was left, once asked", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const store = createStore();
+    store.set(settingsAtom, { showResumeDialog: true });
+    await renderPage(started(6_000_000_000), store);
+    await press("item_card.play_label.resume_episode_left");
+    expect(mockPlayItem).not.toHaveBeenCalled();
 
-    await renderPage(store);
-
-    expect(screen.queryByText("seerr.request_more")).toBeNull();
+    alert.mock.calls[0][2]?.find((button) => button.isPreferred)?.onPress?.();
+    expect(mockPlayItem).toHaveBeenCalledWith(expect.anything(), {
+      fromStart: false,
+      isOffline: false,
+    });
   });
 
-  // A season modal sits on top: pressing anything under it must not reach
-  // the page's buttons.
-  test("is disabled while the season modal is open", async () => {
-    mockRequestMore = jest.fn();
+  test("goes on without asking when the question is off", async () => {
+    const store = createStore();
+    store.set(settingsAtom, { showResumeDialog: false });
+    await renderPage(started(6_000_000_000), store);
+    await press("item_card.play_label.resume_episode_left");
+    expect(mockPlayItem).toHaveBeenCalledWith(expect.anything(), {
+      fromStart: false,
+      isOffline: false,
+    });
+  });
+
+  // It holds the page's first focus, so it is there before its episode is.
+  test("is there, and does nothing, until the episode is known", async () => {
+    await renderPage();
+    const play = await screen.findByRole("button", { name: "common.play" });
+    expect(play.props.hasTVPreferredFocus).toBe(true);
+    await fireEvent.press(play);
+    expect(mockPlayItem).not.toHaveBeenCalled();
+  });
+
+  // A sheet sits on top: a press must not reach what is under it.
+  test("is disabled while the season sheet is open", async () => {
     const store = createStore();
     store.set(tvSeriesSeasonModalAtom, {
       seasons: [],
@@ -159,78 +195,19 @@ describe("TVSeriesPage Request more", () => {
       itemId: "series-1",
       onSeasonSelect: () => {},
     });
-
-    await renderPage(store);
-    await fireEvent.press(await screen.findByText("seerr.request_more"));
-
-    expect(mockRequestMore).not.toHaveBeenCalled();
+    await renderPage(started(0), store);
+    await press("item_card.play_label.play_episode");
+    expect(mockPlayItem).not.toHaveBeenCalled();
   });
 });
 
-describe("TVSeriesPage Shuffle", () => {
-  afterEach(() => jest.useRealTimers());
-
-  test("takes the focus back once its option sheet has closed on Android TV", async () => {
-    stubReactNative({ OS: "android", isTV: true });
-    const store = createStore();
-    store.set(apiAtom, makeApi({ Items: SEASONS }));
-    store.set(userAtom, { Id: "user-1" });
-    await renderPage(store, EPISODES);
-    // Shuffle only opens its sheet once there are two seasons to choose from.
-    await screen.findByRole("button", { name: "Season 1" });
-    const shuffleButton = () =>
-      screen.getByRole("button", { name: /player\.shuffle/ });
-    expect(shuffleButton().props.hasTVPreferredFocus).toBe(false);
-
-    jest.useFakeTimers();
-    await fireEvent.press(shuffleButton());
-    await act(async () => {
-      mockScreenFocus?.();
-      jest.advanceTimersByTime(1000);
-    });
-
-    expect(shuffleButton().props.hasTVPreferredFocus).toBe(true);
-  });
-});
-
-// An episode of a "Season Unknown" read "Play Sundefined:E1100".
-describe("TVSeriesPage play button", () => {
-  test.each([
-    ["both numbers", 1, 2, " S1:E2"],
-    ["a special", 0, 2, " S0:E2"],
-    ["no season", undefined, 1100, " E1100"],
-    ["a null season", null, 1100, " E1100"],
-    ["no episode", 1, undefined, ""],
-    ["neither", undefined, undefined, ""],
-  ])(
-    "names an episode with %s",
-    async (_name, ParentIndexNumber, IndexNumber, suffix) => {
-      const page = (PlaybackPositionTicks: number) => (
-        <QueryWrapper>
-          <JotaiProvider store={createStore()}>
-            <TVSeriesPage
-              item={SERIES}
-              allEpisodes={[
-                {
-                  Id: "episode-1",
-                  Type: "Episode",
-                  Name: "The Episode",
-                  ParentIndexNumber,
-                  IndexNumber,
-                  UserData: { Key: "episode-1", PlaybackPositionTicks },
-                },
-              ]}
-            />
-          </JotaiProvider>
-        </QueryWrapper>
-      );
-
-      const { unmount } = await render(page(0));
-      expect(await screen.findByText(`common.play${suffix}`)).toBeTruthy();
-      await unmount();
-
-      await render(page(600_000_000));
-      expect(await screen.findByText(`home.continue${suffix}`)).toBeTruthy();
-    },
+test("the season over the episodes opens the choice of seasons", async () => {
+  const store = withSeasons();
+  await renderPage(undefined, store);
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Season 1" }),
+  );
+  expect(mockShowSeasonModal).toHaveBeenCalledWith(
+    expect.objectContaining({ selectedSeasonIndex: 1, itemId: "series-1" }),
   );
 });

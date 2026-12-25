@@ -1,6 +1,7 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { renderHook } from "@testing-library/react-native";
 import { Alert, Linking } from "react-native";
+import { stubReactNative } from "@/test-utils/reactNative";
 import { useTrailer } from "./useTrailer";
 
 const mockGetLocalTrailers = jest.fn();
@@ -61,4 +62,13 @@ test("a trailer that cannot be opened says so", async () => {
   mockGetLocalTrailers.mockResolvedValue({ data: [] });
   await (await setup({ LocalTrailerCount: 1 }))?.();
   expect(Alert.alert).toHaveBeenCalledWith("common.no_trailer_available");
+});
+
+// It has no browser: the plain link opens nothing.
+test("an Apple TV opens a YouTube link in YouTube's app", async () => {
+  stubReactNative({ OS: "ios", isTV: true });
+  await (await setup({ RemoteTrailers: [{ Url: LINK }] }))?.();
+  expect(Linking.openURL).toHaveBeenCalledWith(
+    "youtube://www.youtube.com/watch?v=trailer",
+  );
 });

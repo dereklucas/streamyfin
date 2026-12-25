@@ -16,41 +16,33 @@ import React, {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Alert,
   ScrollView,
   useWindowDimensions,
   View,
   type ViewInstance,
 } from "react-native";
-import { AwardsBadge } from "@/components/AwardsBadge";
 import { type Bitrate, bitrateOptions } from "@/components/BitrateSelector";
 import { ItemImage } from "@/components/common/ItemImage";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
-import { GenreTags } from "@/components/GenreTags";
-import { OverviewText } from "@/components/OverviewText";
 import { TVEpisodeList } from "@/components/series/TVEpisodeList";
-import { TVSyncPlayButton } from "@/components/syncplay/TVSyncPlayButton";
 import { TVSimilarItems } from "@/components/TVSimilarItems";
+import { TitleStyle } from "@/components/title/TitleStyle";
+import { TVTitleActions } from "@/components/title/TVTitleActions";
+import { TVTitleButton } from "@/components/title/TVTitleButton";
+import { TVTitleHeader } from "@/components/title/TVTitleHeader";
 import {
   TVBackdrop,
-  TVButton,
   TVCastCrewText,
   TVCastSection,
   TVCollectionsSection,
-  TVFavoriteButton,
-  TVMetadataBadges,
   TVOptionButton,
-  TVPlayedButton,
-  TVProgressBar,
-  TVRefreshButton,
   TVSeriesNavigation,
   TVTechnicalDetails,
 } from "@/components/tv";
 import { useTVCast } from "@/components/tv/useTVCast";
 import type { Track } from "@/components/video-player/controls/types";
-import { LOGO_HEIGHT } from "@/constants/Images";
 import {
   TV_DETAIL_EPISODE_WIDTH_RATIO,
   TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
@@ -61,10 +53,10 @@ import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useCompleteItemHandoff } from "@/hooks/useCompleteItemHandoff";
 import useDefaultPlaySettings from "@/hooks/useDefaultPlaySettings";
-import { useImageColorsReturn } from "@/hooks/useImageColorsReturn";
 import { useItemCollections } from "@/hooks/useItemCollections";
 import { usePlayMedia } from "@/hooks/usePlayMedia";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useTitleColor } from "@/hooks/useTitleColor";
 import { useTVItemActionModal } from "@/hooks/useTVItemActionModal";
 import { useTVOptionModal } from "@/hooks/useTVOptionModal";
 import { useTVSubtitleModal } from "@/hooks/useTVSubtitleModal";
@@ -74,11 +66,11 @@ import { useDownload } from "@/providers/DownloadProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
+import { askWhereToStart } from "@/utils/askWhereToStart";
 import { useSettings } from "@/utils/atoms/settings";
 import type { TVOptionItem } from "@/utils/atoms/tvOptionModal";
 import { bitrateLabel, toBitrateRequest } from "@/utils/bitrate";
 import { choosePlay, currentPlayChoice } from "@/utils/cast/playTarget";
-import { episodeCode } from "@/utils/episodeLabel";
 import {
   getItemImageUrl,
   getRelatedPosterUrl,
@@ -87,6 +79,7 @@ import { isPlayableItem } from "@/utils/jellyfin/media/isPlayableItem";
 import { getPlayingRunTimeTicks } from "@/utils/jellyfin/mediaSourceVersion";
 import { streamLanguageName } from "@/utils/jellyfin/trackLabel";
 import { playWithCompleteItem } from "@/utils/nativePlayer/playWithCompleteItem";
+import { playLabel } from "@/utils/playLabel";
 import { scaleSize } from "@/utils/scaleSize";
 import { rememberSeriesTrackFromRow } from "@/utils/seriesTrackMemory";
 import { savedSubtitleFiles } from "@/utils/subtitles/savedSubtitles";
@@ -96,7 +89,6 @@ import {
   buildSubtitleMenu,
   type TrackMenuRow,
 } from "@/utils/subtitles/trackMenu";
-import { formatDuration, runtimeTicksToMinutes } from "@/utils/time";
 
 // One array for "no collections", so the memoized section is not handed a new
 // one on every render.
@@ -150,8 +142,6 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
     const { showItemActions } = useTVItemActionModal();
     const { t } = useTranslation();
     const queryClient = useQueryClient();
-
-    const _itemColors = useImageColorsReturn({ item });
 
     // Auto-play theme music (handles fade in/out and cleanup)
     useTVThemeMusic(item?.Id);
@@ -212,14 +202,6 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
       defaultMediaSource,
       defaultSubtitleIndex,
     } = useDefaultPlaySettings(itemWithSources ?? item, settings);
-
-    const logoUrl = useMemo(
-      () =>
-        getItemImageUrl(api, item, "logo", {
-          height: LOGO_HEIGHT,
-        }),
-      [api, item],
-    );
 
     // Set default play options
     useEffect(() => {
@@ -317,6 +299,8 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
       ],
     );
 
+    const hasProgress = (userData?.PlaybackPositionTicks ?? 0) > 0;
+
     const handlePlay = () => {
       // While the selected version's own resume point is on its way, the one
       // in hand is the primary version's. The press is dropped rather than
@@ -324,41 +308,20 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
       if (!item || !selectedOptions || isVersionPending || playWaiting.current)
         return;
 
-      const hasPlaybackProgress = (userData?.PlaybackPositionTicks ?? 0) > 0;
-
       // With the resume dialog turned off in settings, an in-progress item
       // resumes right away instead of asking resume-or-restart.
-      if (hasPlaybackProgress && !settings.showResumeDialog) {
+      if (hasProgress && !settings.showResumeDialog) {
         void navigateToPlayer(
           userData?.PlaybackPositionTicks?.toString() ?? "0",
         );
         return;
       }
 
-      if (hasPlaybackProgress) {
-        Alert.alert(
-          t("item_card.resume_playback"),
-          t("item_card.resume_playback_description"),
-          [
-            {
-              text: t("common.cancel"),
-              style: "cancel",
-            },
-            {
-              text: t("item_card.play_from_start"),
-              onPress: () => void navigateToPlayer("0"),
-            },
-            {
-              text: t("item_card.continue_from", {
-                time: formatDuration(userData?.PlaybackPositionTicks),
-              }),
-              onPress: () =>
-                void navigateToPlayer(
-                  userData?.PlaybackPositionTicks?.toString() ?? "0",
-                ),
-              isPreferred: true,
-            },
-          ],
+      if (hasProgress) {
+        askWhereToStart(
+          t,
+          userData?.PlaybackPositionTicks ?? 0,
+          (ticks) => void navigateToPlayer(String(ticks)),
         );
       } else {
         void navigateToPlayer("0");
@@ -654,15 +617,16 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
       [selectedOptions?.bitrate, t],
     );
 
-    // Format year and duration
-    const year = item?.ProductionYear;
-    const duration = runTimeTicks ? runtimeTicksToMinutes(runTimeTicks) : null;
-    const hasProgress = (userData?.PlaybackPositionTicks ?? 0) > 0;
-    const remainingTime = hasProgress
-      ? runtimeTicksToMinutes(
-          (runTimeTicks || 0) - (userData?.PlaybackPositionTicks || 0),
-        )
-      : null;
+    const titleColor = useTitleColor(item);
+    // The page's item, as the version picked has it: its length, how far it was
+    // watched.
+    const playing = useMemo<BaseItemDto | undefined>(
+      () =>
+        item
+          ? { ...item, RunTimeTicks: runTimeTicks, UserData: userData }
+          : undefined,
+      [item, runTimeTicks, userData],
+    );
 
     // The cast cards, and whether the text line names the cast instead.
     const { cards: fullCast, castInText } = useTVCast(item);
@@ -749,418 +713,317 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
       [router],
     );
 
-    if (!item || !selectedOptions) return null;
+    if (!item || !playing || !selectedOptions) return null;
 
     const playable = isPlayableItem(item);
 
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#000000",
-        }}
-      >
-        {/* Full-screen backdrop */}
-        <TVBackdrop item={item} />
-
-        {/* Main content area */}
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{
-            paddingTop: insets.top + scaleSize(140),
-            paddingBottom: insets.bottom + scaleSize(60),
-            paddingHorizontal: insets.left + scaleSize(80),
+      <TitleStyle accent={titleColor}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "#000000",
           }}
-          showsVerticalScrollIndicator={false}
         >
-          {/* Top section - Logo/Title + Metadata */}
-          <View
-            style={{
-              flexDirection: "row",
-              minHeight: windowHeight * TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
+          {/* Full-screen backdrop */}
+          <TVBackdrop item={item} />
+
+          {/* Main content area */}
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{
+              paddingTop: insets.top + scaleSize(140),
+              paddingBottom: insets.bottom + scaleSize(60),
+              paddingHorizontal: insets.left + scaleSize(80),
             }}
+            showsVerticalScrollIndicator={false}
           >
-            {/* Left side - Content */}
-            <View style={{ flex: 1, justifyContent: "center" }}>
-              {/* Logo or Title */}
-              {logoUrl ? (
-                <Image
-                  source={{ uri: logoUrl }}
-                  style={{
-                    height: scaleSize(150),
-                    width: "80%",
-                    marginBottom: scaleSize(24),
-                  }}
-                  contentFit='contain'
-                  contentPosition='left'
-                />
-              ) : (
-                <Text
-                  style={{
-                    fontSize: typography.display,
-                    fontWeight: "bold",
-                    color: "#FFFFFF",
-                    marginBottom: scaleSize(20),
-                  }}
-                  numberOfLines={2}
-                >
-                  {item.Name}
-                </Text>
-              )}
+            {/* Top section - Logo/Title + Metadata */}
+            <View
+              style={{
+                flexDirection: "row",
+                minHeight: windowHeight * TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
+              }}
+            >
+              {/* Left side - Content */}
+              <View style={{ flex: 1, justifyContent: "center" }}>
+                <TVTitleHeader item={playing} />
 
-              {/* Episode info for TV shows */}
-              {item.Type === "Episode" && (
-                <View style={{ marginBottom: scaleSize(16) }}>
-                  <Text
-                    style={{
-                      fontSize: typography.title,
-                      color: "#FFFFFF",
-                      fontWeight: "600",
-                    }}
-                  >
-                    {item.SeriesName}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: typography.body,
-                      color: "white",
-                      marginTop: scaleSize(6),
-                    }}
-                  >
-                    {[episodeCode(item, " "), item.Name]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                </View>
-              )}
-
-              {/* Metadata badges row */}
-              <TVMetadataBadges
-                year={year}
-                duration={duration}
-                officialRating={item.OfficialRating}
-                communityRating={item.CommunityRating}
-                trailing={<AwardsBadge item={item} />}
-              />
-
-              {/* Genres */}
-              {item.Genres && item.Genres.length > 0 && (
-                <View style={{ marginBottom: scaleSize(24) }}>
-                  <GenreTags genres={item.Genres} />
-                </View>
-              )}
-
-              <OverviewText
-                text={item.Overview}
-                style={{ marginBottom: scaleSize(24) }}
-              />
-
-              {/* A Season, a Book or a folder can land on this page but has
+                {/* A Season, a Book or a folder can land on this page but has
                   no stream: say so rather than offer a Play button and
                   playback options that cannot work. */}
-              {!playable && (
-                <Text
-                  style={{
-                    fontSize: typography.callout,
-                    color: "#E5E7EB",
-                    marginBottom: scaleSize(20),
-                  }}
-                >
-                  {t("player.unsupported_item_type")}
-                </Text>
-              )}
-
-              {/* Action buttons */}
-              <View
-                style={{
-                  flexDirection: "row",
-                  gap: scaleSize(16),
-                  marginBottom: scaleSize(20),
-                }}
-              >
-                {playable && (
-                  <TVButton
-                    onPress={handlePlay}
-                    hasTVPreferredFocus
-                    variant='primary'
+                {!playable && (
+                  <Text
+                    style={{
+                      fontSize: typography.callout,
+                      color: "#E5E7EB",
+                      marginBottom: scaleSize(20),
+                    }}
                   >
-                    <Ionicons
-                      name='play'
-                      size={scaleSize(28)}
-                      color='#000000'
-                      style={{ marginRight: scaleSize(10) }}
+                    {t("player.unsupported_item_type")}
+                  </Text>
+                )}
+
+                {/* Exactly one element asks for the first focus: Play when it is
+                  there, otherwise the menu, which always is. */}
+                <TVTitleActions
+                  item={item}
+                  playing={playable ? playing : undefined}
+                  playedItem={versionItem ?? item}
+                  isPlayedPending={isVersionPending}
+                  takesFocus={!playable}
+                >
+                  {playable && (
+                    <TVTitleButton
+                      primary
+                      icon='play'
+                      label={playLabel(t, playing)}
+                      hasTVPreferredFocus
+                      onPress={handlePlay}
+                      trailing={
+                        // In a group this button plays for everyone in it.
+                        inSyncPlayGroup &&
+                        !isOffline && (
+                          <Ionicons
+                            name='people'
+                            size={scaleSize(26)}
+                            color='#000000'
+                          />
+                        )
+                      }
                     />
-                    <Text
-                      style={{
-                        fontSize: typography.callout,
-                        fontWeight: "bold",
-                        color: "#000000",
-                      }}
-                    >
-                      {hasProgress
-                        ? `${remainingTime} ${t("item_card.left")}`
-                        : t("common.play")}
-                    </Text>
-                    {/* In a group this button plays for everyone in it. */}
-                    {inSyncPlayGroup && !isOffline && (
-                      <Ionicons
-                        name='people'
-                        size={scaleSize(26)}
-                        color='#000000'
-                        style={{ marginLeft: scaleSize(10) }}
+                  )}
+                </TVTitleActions>
+
+                {/* Playback options */}
+                {playable && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      rowGap: scaleSize(12),
+                      gap: scaleSize(12),
+                      marginTop: scaleSize(24),
+                    }}
+                  >
+                    {/* Quality selector */}
+                    <TVOptionButton
+                      label={t("item_card.quality")}
+                      value={selectedQualityLabel}
+                      maxWidth={scaleSize(200)}
+                      onPress={() =>
+                        showOptions({
+                          title: t("item_card.quality"),
+                          options: qualityOptions,
+                          onSelect: handleQualityChange,
+                        })
+                      }
+                    />
+
+                    {/* Media source selector (only if multiple sources) */}
+                    {mediaSources.length > 1 && (
+                      <TVOptionButton
+                        label={t("item_card.video")}
+                        value={selectedMediaSourceLabel}
+                        maxWidth={scaleSize(280)}
+                        onPress={() =>
+                          showOptions({
+                            title: t("item_card.video"),
+                            options: mediaSourceOptions,
+                            onSelect: handleMediaSourceChange,
+                          })
+                        }
                       />
                     )}
-                  </TVButton>
-                )}
-                {/* Exactly one element asks for the initial focus: Play when
-                    it is there, otherwise the first button left in the row. */}
-                <TVFavoriteButton item={item} hasTVPreferredFocus={!playable} />
-                <TVPlayedButton
-                  item={versionItem ?? item}
-                  disabled={isVersionPending}
-                />
-                <TVRefreshButton itemId={item.Id} />
-                {!isOffline && item.Type !== "Program" && (
-                  <TVSyncPlayButton items={[item]} title={item.Name} />
+
+                    {/* Audio selector */}
+                    {audioRows.length > 0 && (
+                      <TVOptionButton
+                        label={t("item_card.audio")}
+                        value={selectedAudioLabel}
+                        maxWidth={scaleSize(280)}
+                        onPress={() =>
+                          showOptions({
+                            title: t("item_card.audio"),
+                            options: audioOptions,
+                            onSelect: handleAudioChange,
+                          })
+                        }
+                      />
+                    )}
+
+                    {/* Subtitle selector */}
+                    {(subtitleRows.some((row) => row.kind === "server") ||
+                      selectedOptions?.subtitleIndex !== undefined) && (
+                      <TVOptionButton
+                        label={t("item_card.subtitles.label")}
+                        value={selectedSubtitleLabel}
+                        maxWidth={scaleSize(280)}
+                        onPress={() =>
+                          showSubtitleModal({
+                            item,
+                            mediaSourceId: selectedOptions?.mediaSource?.Id,
+                            subtitleTracks: subtitleTracksForModal,
+                            currentSubtitleIndex:
+                              selectedOptions?.subtitleIndex ?? -1,
+                            // The modal owns its own "None" row, so hand the
+                            // builder's off row back rather than a bare -1.
+                            onDisableSubtitles: () => {
+                              const offRow = subtitleRows.find(
+                                (row) => row.kind === "off",
+                              );
+                              if (offRow) handleSubtitleChange(offRow);
+                            },
+                            onServerSubtitleDownloaded:
+                              handleServerSubtitleDownloaded,
+                            onLocalSubtitleDownloaded:
+                              handleLocalSubtitleDownloaded,
+                            refreshSubtitleTracks,
+                          })
+                        }
+                      />
+                    )}
+                  </View>
                 )}
               </View>
 
-              {/* Playback options */}
-              {playable && (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    rowGap: scaleSize(12),
-                    gap: scaleSize(12),
-                    marginBottom: scaleSize(20),
-                  }}
-                >
-                  {/* Quality selector */}
-                  <TVOptionButton
-                    label={t("item_card.quality")}
-                    value={selectedQualityLabel}
-                    maxWidth={scaleSize(200)}
-                    onPress={() =>
-                      showOptions({
-                        title: t("item_card.quality"),
-                        options: qualityOptions,
-                        onSelect: handleQualityChange,
-                      })
-                    }
-                  />
-
-                  {/* Media source selector (only if multiple sources) */}
-                  {mediaSources.length > 1 && (
-                    <TVOptionButton
-                      label={t("item_card.video")}
-                      value={selectedMediaSourceLabel}
-                      maxWidth={scaleSize(280)}
-                      onPress={() =>
-                        showOptions({
-                          title: t("item_card.video"),
-                          options: mediaSourceOptions,
-                          onSelect: handleMediaSourceChange,
-                        })
-                      }
-                    />
-                  )}
-
-                  {/* Audio selector */}
-                  {audioRows.length > 0 && (
-                    <TVOptionButton
-                      label={t("item_card.audio")}
-                      value={selectedAudioLabel}
-                      maxWidth={scaleSize(280)}
-                      onPress={() =>
-                        showOptions({
-                          title: t("item_card.audio"),
-                          options: audioOptions,
-                          onSelect: handleAudioChange,
-                        })
-                      }
-                    />
-                  )}
-
-                  {/* Subtitle selector */}
-                  {(subtitleRows.some((row) => row.kind === "server") ||
-                    selectedOptions?.subtitleIndex !== undefined) && (
-                    <TVOptionButton
-                      label={t("item_card.subtitles.label")}
-                      value={selectedSubtitleLabel}
-                      maxWidth={scaleSize(280)}
-                      onPress={() =>
-                        showSubtitleModal({
-                          item,
-                          mediaSourceId: selectedOptions?.mediaSource?.Id,
-                          subtitleTracks: subtitleTracksForModal,
-                          currentSubtitleIndex:
-                            selectedOptions?.subtitleIndex ?? -1,
-                          // The modal owns its own "None" row, so hand the
-                          // builder's off row back rather than a bare -1.
-                          onDisableSubtitles: () => {
-                            const offRow = subtitleRows.find(
-                              (row) => row.kind === "off",
-                            );
-                            if (offRow) handleSubtitleChange(offRow);
-                          },
-                          onServerSubtitleDownloaded:
-                            handleServerSubtitleDownloaded,
-                          onLocalSubtitleDownloaded:
-                            handleLocalSubtitleDownloaded,
-                          refreshSubtitleTracks,
-                        })
-                      }
-                    />
-                  )}
-                </View>
-              )}
-
-              {/* Progress bar (if partially watched) */}
-              {hasProgress && !!runTimeTicks && (
-                <TVProgressBar
-                  progress={
-                    (userData?.PlaybackPositionTicks || 0) / runTimeTicks
-                  }
-                  fillColor='#FFFFFF'
-                />
-              )}
-            </View>
-
-            {/* Right side - Poster */}
-            <View
-              style={{
-                width: detailImageWidth,
-                marginLeft: scaleSize(50),
-              }}
-            >
+              {/* Right side - Poster */}
               <View
                 style={{
-                  aspectRatio: item.Type === "Episode" ? 16 / 9 : 2 / 3,
-                  borderRadius: scaleSize(16),
-                  overflow: "hidden",
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: 10 },
-                  shadowOpacity: 0.5,
-                  shadowRadius: 20,
+                  width: detailImageWidth,
+                  marginLeft: scaleSize(50),
                 }}
               >
-                {item.Type === "Episode" ? (
-                  episodeImageUrl ? (
-                    <Image
-                      source={{ uri: episodeImageUrl }}
-                      style={{ width: "100%", height: "100%" }}
-                      contentFit='cover'
-                    />
+                <View
+                  style={{
+                    aspectRatio: item.Type === "Episode" ? 16 / 9 : 2 / 3,
+                    borderRadius: scaleSize(16),
+                    overflow: "hidden",
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 10 },
+                    shadowOpacity: 0.5,
+                    shadowRadius: 20,
+                  }}
+                >
+                  {item.Type === "Episode" ? (
+                    episodeImageUrl ? (
+                      <Image
+                        source={{ uri: episodeImageUrl }}
+                        style={{ width: "100%", height: "100%" }}
+                        contentFit='cover'
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          backgroundColor: "rgba(255,255,255,0.1)",
+                        }}
+                      />
+                    )
                   ) : (
-                    <View
+                    <ItemImage
+                      kind='primary'
+                      item={item}
+                      width={detailImageWidth}
+                      height={detailImageHeight}
                       style={{
                         width: "100%",
                         height: "100%",
-                        backgroundColor: "rgba(255,255,255,0.1)",
                       }}
                     />
-                  )
-                ) : (
-                  <ItemImage
-                    kind='primary'
-                    item={item}
-                    width={detailImageWidth}
-                    height={detailImageHeight}
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                    }}
-                  />
-                )}
+                  )}
+                </View>
               </View>
             </View>
-          </View>
 
-          {/* Additional info section */}
-          <View style={{ marginTop: scaleSize(40) }}>
-            {/* Season Episodes - Episode only */}
-            {item.Type === "Episode" && seasonEpisodes.length > 1 && (
-              <View style={{ marginBottom: scaleSize(40) }}>
-                <Text
-                  style={{
-                    fontSize: typography.heading,
-                    fontWeight: "600",
-                    color: "#FFFFFF",
-                    marginBottom: scaleSize(24),
-                  }}
-                >
-                  {t("item_card.more_from_this_season")}
-                </Text>
+            {/* Additional info section */}
+            <View style={{ marginTop: scaleSize(40) }}>
+              {/* Season Episodes - Episode only */}
+              {item.Type === "Episode" && seasonEpisodes.length > 1 && (
+                <View style={{ marginBottom: scaleSize(40) }}>
+                  <Text
+                    brandRole='heading'
+                    style={{
+                      fontSize: typography.heading,
+                      fontWeight: "600",
+                      color: "#FFFFFF",
+                      marginBottom: scaleSize(24),
+                    }}
+                  >
+                    {t("item_card.more_from_this_season")}
+                  </Text>
 
-                <TVEpisodeList
-                  episodes={seasonEpisodes}
-                  currentEpisodeId={item.Id}
-                  onEpisodePress={handleEpisodePress}
-                  onEpisodeLongPress={showItemActions}
-                  firstEpisodeRefSetter={setFirstEpisodeRef}
+                  <TVEpisodeList
+                    episodes={seasonEpisodes}
+                    currentEpisodeId={item.Id}
+                    onEpisodePress={handleEpisodePress}
+                    onEpisodeLongPress={showItemActions}
+                    firstEpisodeRefSetter={setFirstEpisodeRef}
+                    horizontalPadding={insets.left + scaleSize(80)}
+                  />
+                </View>
+              )}
+
+              {/* From this Series - Episode only */}
+              <TVSeriesNavigation
+                item={item}
+                seriesImageUrl={seriesImageUrl}
+                seasonImageUrl={seasonImageUrl}
+                onSeriesPress={handleSeriesPress}
+                onSeasonPress={handleSeasonPress}
+              />
+
+              {/* Only a movie or a series has any, and the row draws nothing
+                otherwise. */}
+              {!isOffline && (
+                <TVSimilarItems
+                  item={item}
                   horizontalPadding={insets.left + scaleSize(80)}
-                />
-              </View>
-            )}
-
-            {/* From this Series - Episode only */}
-            <TVSeriesNavigation
-              item={item}
-              seriesImageUrl={seriesImageUrl}
-              seasonImageUrl={seasonImageUrl}
-              onSeriesPress={handleSeriesPress}
-              onSeasonPress={handleSeasonPress}
-            />
-
-            {/* Visual Cast Section - Movies/Series/Episodes with circular actor cards */}
-            {fullCast.length > 0 && (
-              <TVCastSection
-                cast={fullCast}
-                onActorPress={handleActorPress}
-                firstActorRefSetter={setFirstActorCardRef}
-                horizontalPadding={insets.left + scaleSize(80)}
-              />
-            )}
-
-            {/* Collections the item belongs to (Jellyfin 12 and newer).
-                Gated here as well as in the query: a disabled query still
-                hands back what it cached while online. */}
-            {!isOffline && (
-              <TVCollectionsSection
-                collections={collections}
-                onCollectionPress={handleCollectionPress}
-                horizontalPadding={insets.left + scaleSize(80)}
-              />
-            )}
-
-            {/* Cast & Crew (credits lines - directors, writers, etc.) */}
-            <TVCastCrewText
-              people={item.People}
-              onPersonPress={isOffline ? undefined : handleActorPress}
-              showCast={castInText}
-            />
-
-            {/* Technical details */}
-            {selectedOptions.mediaSource?.MediaStreams &&
-              selectedOptions.mediaSource.MediaStreams.length > 0 && (
-                <TVTechnicalDetails
-                  mediaStreams={selectedOptions.mediaSource.MediaStreams}
+                  style={{ marginBottom: scaleSize(40), overflow: "visible" }}
                 />
               )}
 
-            {/* Similar items - last, as on the phone. Only a movie or a
-                series has any, and the row draws nothing otherwise. */}
-            {!isOffline && (
-              <TVSimilarItems
-                item={item}
-                horizontalPadding={insets.left + scaleSize(80)}
+              {/* Visual Cast Section - Movies/Series/Episodes with circular actor cards */}
+              {fullCast.length > 0 && (
+                <TVCastSection
+                  cast={fullCast}
+                  onActorPress={handleActorPress}
+                  firstActorRefSetter={setFirstActorCardRef}
+                  horizontalPadding={insets.left + scaleSize(80)}
+                />
+              )}
+
+              {/* Collections the item belongs to (Jellyfin 12 and newer).
+                Gated here as well as in the query: a disabled query still
+                hands back what it cached while online. */}
+              {!isOffline && (
+                <TVCollectionsSection
+                  collections={collections}
+                  onCollectionPress={handleCollectionPress}
+                  horizontalPadding={insets.left + scaleSize(80)}
+                />
+              )}
+
+              {/* Cast & Crew (credits lines - directors, writers, etc.) */}
+              <TVCastCrewText
+                people={item.People}
+                onPersonPress={isOffline ? undefined : handleActorPress}
+                showCast={castInText}
               />
-            )}
-          </View>
-        </ScrollView>
-      </View>
+
+              {/* Technical details */}
+              {selectedOptions.mediaSource?.MediaStreams &&
+                selectedOptions.mediaSource.MediaStreams.length > 0 && (
+                  <TVTechnicalDetails
+                    mediaStreams={selectedOptions.mediaSource.MediaStreams}
+                  />
+                )}
+            </View>
+          </ScrollView>
+        </View>
+      </TitleStyle>
     );
   },
 );

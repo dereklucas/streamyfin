@@ -111,7 +111,6 @@
     "oops": "Oops!",
     "error_message": "Something went wrong.\nPlease log out and in again.",
     "continue_watching": "Continue watching",
-    "continue": "Continue",
     "next_up": "Next up",
     "continue_and_next_up": "Continue & Next up",
     "recently_added": "Recently added",
@@ -918,7 +917,6 @@
     "shuffle": "Shuffle",
     "shuffle_season": "Shuffle season",
     "entire_series": "Entire series",
-    "episode_count": "{{count}} episodes",
     "menu": {
       "quality": "Quality",
       "subtitles": "Subtitles",
@@ -1051,6 +1049,7 @@
     "streamystats_watchlists": "Streamystats watchlists",
     "play_on_another_device": "Play on another device",
     "more_options": "More options",
+    "refresh": "Refresh",
     "cast_and_crew": "Cast & crew",
     "series": "Series",
     "seasons": "Seasons",
@@ -1094,7 +1093,6 @@
     },
     "show_more": "Show more",
     "show_less": "Show less",
-    "left": "left",
     "cast": "Cast",
     "credits": {
       "Director_one": "Director",

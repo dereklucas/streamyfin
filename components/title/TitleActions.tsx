@@ -19,6 +19,7 @@ import {
 import {
   TITLE_BUTTON_BACKGROUND,
   TITLE_COLUMN_GAP,
+  TITLE_OVERVIEW_CHARACTER_LIMIT,
   TITLE_PROGRESS_HEIGHT,
   TITLE_PROGRESS_TRACK,
 } from "@/constants/TitlePage";
@@ -26,6 +27,7 @@ import { useJellyfinWatchlist } from "@/hooks/useJellyfinWatchlist";
 import { useTrailer } from "@/hooks/useTrailer";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { isPlayableItem } from "@/utils/jellyfin/media/isPlayableItem";
+import { canWatchlist } from "@/utils/jellyfin/watchlist";
 import { isTabletWindow } from "@/utils/tabletLayout";
 import { titleFacts } from "@/utils/titleFacts";
 
@@ -84,9 +86,6 @@ const ProgressLine: React.FC<{ item: BaseItemDto }> = ({ item }) => {
   );
 };
 
-/** The kinds a watchlist takes: something to watch, not a folder of it. */
-const WATCHLIST_TYPES = new Set(["Movie", "Series", "Episode", "Video"]);
-
 const SecondaryButtons: React.FC<{
   item: BaseItemDto;
   episode?: BaseItemDto;
@@ -94,7 +93,7 @@ const SecondaryButtons: React.FC<{
   const { t } = useTranslation();
   const accent = useAccentColor();
   const openTrailer = useTrailer(item);
-  const canSave = WATCHLIST_TYPES.has(item.Type ?? "");
+  const canSave = canWatchlist(item);
   const { isSaved, toggle, isReady } = useJellyfinWatchlist(item, {
     episode,
     enabled: canSave,
@@ -155,6 +154,9 @@ export const TitleActions: React.FC<PropsWithChildren<Props>> = ({
   const isUpright = window.height > window.width;
   const facts = titleFacts(t, item, episodes);
   const isSeries = item.Type === "Series";
+  const hasRatings = Boolean(
+    item.OfficialRating || item.CommunityRating || item.CriticRating,
+  );
 
   return (
     <View className='px-4 mb-6' style={{ gap: 14 }}>
@@ -162,7 +164,9 @@ export const TitleActions: React.FC<PropsWithChildren<Props>> = ({
         className='flex flex-row flex-wrap items-center'
         style={{ columnGap: 16, rowGap: 10 }}
       >
-        <Ratings item={item} />
+        {/* Left out when empty, or the row's gap would indent the facts.
+            Centred on them, without the margin it has under a title. */}
+        {hasRatings && <Ratings item={item} style={{ marginTop: 0 }} />}
         {Boolean(facts) && (
           <Text style={{ color: "#b3b3b3", fontSize: 16, lineHeight: 22 }}>
             {facts}
@@ -198,6 +202,7 @@ export const TitleActions: React.FC<PropsWithChildren<Props>> = ({
         </View>
         <OverviewText
           text={item.Overview}
+          characterLimit={TITLE_OVERVIEW_CHARACTER_LIMIT}
           tabletCharacterLimit={
             isUpright ? TABLET_UPRIGHT_OVERVIEW_CHARACTER_LIMIT : undefined
           }

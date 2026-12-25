@@ -63,7 +63,7 @@ jest.mock("expo-haptics", () => ({
 jest.mock("@/hooks/useTVThemeMusic", () => ({
   useTVThemeMusic: () => {},
 }));
-// TVSyncPlayButton's sheet imports the real drax-backed queue; the double
+// TVTitleMenu's SyncPlay sheet imports the real drax-backed queue; the double
 // keeps the JS-only layout.
 jest.mock(
   "react-native-drax",

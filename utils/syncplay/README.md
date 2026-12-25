@@ -30,7 +30,7 @@ against the Jellyfin 10.11 server and web sources, and run against 10.11.11.
 | `SyncPlayProvider` | One controller per signed in api, fed from the websocket |
 | `SyncPlayPlaybackBridge` | Presents the native player when the group starts an item |
 | `SyncPlayPanel` | Everything outside the player. Not in a group: "New group" and the groups to join. In one: the group, what it plays (`SyncPlayPlayback`), its queue, its modes (`SyncPlayOptions`), stop, switch and leave. The sheet of phones and tablets (`useSyncPlaySheet`) |
-| `TVSyncPlaySheet` | The same on TV, as rows of cards in a sheet that is a route (`app/(auth)/tv-syncplay-modal.tsx`), opened by `TVSyncPlayButton` in the action row of an item. No queue: the player has it. Both sheets act through `useSyncPlayPanel` |
+| `TVSyncPlaySheet` | The same on TV, as rows of cards in a sheet that is a route (`app/(auth)/tv-syncplay-modal.tsx`), opened from the "…" of a title's page (`TVTitleMenu`). No queue: the player has it. Both sheets act through `useSyncPlayPanel` |
 | `SyncPlayButton` | The header entry, on Home, item and series pages. It opens the panel, with what the page shows as the queue of a group started there |
 | `SyncPlayQueue` | The queue in the panel, on the music player's `DraggableQueueList`: posters, drag to reorder, remove, tap to play |
 | `SyncPlayQueueButton` | "Play next" and "add to queue" for what a page shows. Only there in a group |

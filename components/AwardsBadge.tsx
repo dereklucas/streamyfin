@@ -4,6 +4,7 @@ import type React from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, type ViewProps } from "react-native";
 import { useWikidataAwards } from "@/hooks/useWikidataAwards";
+import { scaleSize } from "@/utils/scaleSize";
 import { Badge } from "./Badge";
 
 /**
@@ -67,7 +68,7 @@ export const AwardsBadge: React.FC<
         // Match the star on the rating badge sitting next to it.
         <Ionicons
           name='trophy'
-          size={Platform.isTV ? 16 : 13}
+          size={Platform.isTV ? scaleSize(22) : 13}
           color='#e0b34a'
         />
       }

@@ -141,3 +141,9 @@ export const saveToWatchlist = async (
     },
   });
 };
+
+const WATCHLIST_TYPES = new Set(["Movie", "Series", "Episode", "Video"]);
+
+/** The kinds a watchlist takes: something to watch, not a folder of it. */
+export const canWatchlist = (item: BaseItemDto): boolean =>
+  WATCHLIST_TYPES.has(item.Type ?? "");

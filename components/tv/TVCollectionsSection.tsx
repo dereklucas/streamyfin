@@ -44,6 +44,7 @@ export const TVCollectionsSection: React.FC<TVCollectionsSectionProps> =
     return (
       <View style={{ marginBottom: scaleSize(40) }}>
         <Text
+          brandRole='heading'
           style={{
             fontSize: typography.heading,
             fontWeight: "600",

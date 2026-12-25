@@ -24,57 +24,64 @@ import {
 import { ItemImage } from "@/components/common/ItemImage";
 import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
-import { SeerrRequestIcon } from "@/components/seerr/SeerrRequestIcon";
 import { episodeRowState } from "@/components/series/episodeRowState";
 import { seasonIndexAtom } from "@/components/series/SeasonPicker";
 import { TVEpisodeList } from "@/components/series/TVEpisodeList";
-import { TVSeriesHeader } from "@/components/series/TVSeriesHeader";
 import { TVSimilarItems } from "@/components/TVSimilarItems";
+import { TitleStyle } from "@/components/title/TitleStyle";
+import { TVTitleActions } from "@/components/title/TVTitleActions";
+import { TVTitleButton } from "@/components/title/TVTitleButton";
+import { TVTitleHeader } from "@/components/title/TVTitleHeader";
 import { TVButton } from "@/components/tv/TVButton";
 import { TVCastCrewText } from "@/components/tv/TVCastCrewText";
-import { TVFavoriteButton } from "@/components/tv/TVFavoriteButton";
 import {
   TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
   TV_DETAIL_POSTER_WIDTH_RATIO,
 } from "@/constants/TVDetailLayout";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
+import { usePlayItem } from "@/hooks/usePlayItem";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
-import { useSeerrSeriesRequest } from "@/hooks/useSeerrSeriesRequest";
-import { useShuffleQueue } from "@/hooks/useShuffleQueue";
+import { useTitleColor } from "@/hooks/useTitleColor";
 import { useTVItemActionModal } from "@/hooks/useTVItemActionModal";
-import { useTVModalOpener } from "@/hooks/useTVModalOpener";
-import { useTVOptionModal } from "@/hooks/useTVOptionModal";
 import { useTVSeriesSeasonModal } from "@/hooks/useTVSeriesSeasonModal";
 import { useTVThemeMusic } from "@/hooks/useTVThemeMusic";
 import { useDownload } from "@/providers/DownloadProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
-import type { TVOptionItem } from "@/utils/atoms/tvOptionModal";
+import { askWhereToStart } from "@/utils/askWhereToStart";
+import { useSettings } from "@/utils/atoms/settings";
 import { tvSeriesSeasonModalAtom } from "@/utils/atoms/tvSeriesSeasonModal";
 import {
   buildOfflineSeasons,
   downloadsKeyPart,
   getDownloadedEpisodesForSeason,
 } from "@/utils/downloads/offline-series";
-import { episodeCode } from "@/utils/episodeLabel";
+import { playLabel } from "@/utils/playLabel";
 import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
 import { seasonHeading, seasonLabel } from "@/utils/seasonLabel";
 import { replacementSeason } from "@/utils/seasonSelection";
-import { getSeriesPlaybackTarget } from "@/utils/seriesPlaybackTarget";
 
 const HORIZONTAL_PADDING = scaleSize(80);
 const TOP_PADDING = scaleSize(140);
-const SCALE_PADDING = scaleSize(20);
-// The row holds up to five buttons; an unbounded play or season label would
-// push the trailing controls out of the column and over the poster.
-const ACTION_LABEL_MAX_WIDTH = scaleSize(280);
+/**
+ * Sends the focus that crosses it to one element. In a pair, the first one
+ * met decides: the upper on the way down, the lower on the way up.
+ */
+const FocusGuide: React.FC<{ to: ViewInstance | null }> = ({ to }) =>
+  to && (
+    <TVFocusGuideView
+      destinations={[to]}
+      style={{ height: 1, width: "100%" }}
+    />
+  );
 
 interface TVSeriesPageProps {
   item: BaseItemDto;
   allEpisodes?: BaseItemDto[];
-  isLoading?: boolean;
+  /** What Play starts; undefined until it is known, or with nothing to play. */
+  nextEpisode?: BaseItemDto;
   /** Season to open from the ?seasonIndex= deep-link param. */
   initialSeasonIndex?: number;
 }
@@ -82,7 +89,7 @@ interface TVSeriesPageProps {
 export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
   item,
   allEpisodes = [],
-  isLoading: _isLoading,
+  nextEpisode,
   initialSeasonIndex,
 }) => {
   const typography = useScaledTVTypography();
@@ -98,9 +105,9 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
   const { getDownloadedItems, refreshKey } = useDownload();
   const { showSeasonModal } = useTVSeriesSeasonModal();
   const { showItemActions } = useTVItemActionModal();
-  const { startShuffle } = useShuffleQueue();
-  const requestMore = useSeerrSeriesRequest(item);
-  const { showOptions } = useTVOptionModal();
+  const playItem = usePlayItem();
+  const { settings } = useSettings();
+  const titleColor = useTitleColor(item, nextEpisode ?? allEpisodes[0]);
   const seasonModalState = useAtomValue(tvSeriesSeasonModalAtom);
   const isSeasonModalVisible = seasonModalState !== null;
 
@@ -113,7 +120,11 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
   // Focus guide refs (using useState to trigger re-renders when refs are set)
   const [playButtonRef, setPlayButtonRef] = useState<ViewInstance | null>(null);
 
-  // Hand the focus back to the play button once the season modal's route has
+  const [seasonButtonRef, setSeasonButtonRef] = useState<ViewInstance | null>(
+    null,
+  );
+
+  // Hand the focus back to the season button once the season modal's route has
   // left the screen. A preferred-focus flip in the commit that re-enables the
   // button is dropped, so the request waits for the route instead.
   const seasonModalWasOpen = useRef(false);
@@ -124,9 +135,9 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
     }
     if (!seasonModalWasOpen.current) return;
     seasonModalWasOpen.current = false;
-    const timer = setTimeout(() => requestTVFocus(playButtonRef), 300);
+    const timer = setTimeout(() => requestTVFocus(seasonButtonRef), 300);
     return () => clearTimeout(timer);
-  }, [isSeasonModalVisible, playButtonRef]);
+  }, [isSeasonModalVisible, seasonButtonRef]);
   const [firstEpisodeRef, setFirstEpisodeRef] = useState<ViewInstance | null>(
     null,
   );
@@ -262,12 +273,6 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
   const episodesForSeason = episodesQuery.data ?? [];
   const episodeRow = episodeRowState(seasonsQuery, episodesQuery);
 
-  // Find next unwatched episode
-  const nextUnwatchedEpisode = useMemo(
-    () => getSeriesPlaybackTarget(allEpisodes),
-    [allEpisodes],
-  );
-
   // Get season name for button
   const selectedSeasonName = useMemo(
     () => seasonHeading(t, seasonsQuery.data, selectedSeasonIndex),
@@ -292,69 +297,17 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
     [from, router],
   );
 
-  // Handle play next episode
-  const handlePlayNextEpisode = useCallback(() => {
-    if (nextUnwatchedEpisode) {
-      const navigation = getItemNavigation(nextUnwatchedEpisode, from);
-      router.push(navigation as any);
+  const handlePlay = () => {
+    if (!nextEpisode) return;
+    const position = nextEpisode.UserData?.PlaybackPositionTicks ?? 0;
+    const play = (from: number) =>
+      void playItem(nextEpisode, { fromStart: from === 0, isOffline });
+    if (position > 0 && settings.showResumeDialog) {
+      askWhereToStart(t, position, play);
+    } else {
+      play(position);
     }
-  }, [nextUnwatchedEpisode, from, router]);
-
-  // Handle shuffle: let the user pick the pool (current season vs the whole
-  // series) via an option sheet, then build a randomized queue and start
-  // playing the first entry. usePlaybackManager then walks the shuffled order.
-  const handleShuffle = useCallback(() => {
-    if (!item.Id || allEpisodes.length === 0) return;
-
-    // A single-season series has no "season vs series" distinction — shuffle
-    // the whole thing without prompting.
-    if (seasons.length <= 1) {
-      startShuffle(allEpisodes, { isOffline });
-      return;
-    }
-
-    const options: TVOptionItem<"season" | "series">[] = [];
-    if (episodesForSeason.length > 0) {
-      options.push({
-        label: selectedSeasonName ?? "",
-        sublabel: t("player.episode_count", {
-          count: episodesForSeason.length,
-        }),
-        value: "season",
-        selected: false,
-      });
-    }
-    options.push({
-      label: t("player.entire_series"),
-      sublabel: t("player.episode_count", { count: allEpisodes.length }),
-      value: "series",
-      selected: false,
-    });
-
-    showOptions({
-      title: t("player.shuffle"),
-      options,
-      // onSelect navigates to the player, so run it after the sheet dismisses.
-      deferApplyUntilDismissed: true,
-      onSelect: (value: "season" | "series") => {
-        if (!item.Id) return;
-        const pool = value === "season" ? episodesForSeason : allEpisodes;
-        startShuffle(pool, { isOffline });
-      },
-    });
-  }, [
-    item.Id,
-    allEpisodes,
-    episodesForSeason,
-    seasons.length,
-    selectedSeasonName,
-    isOffline,
-    startShuffle,
-    showOptions,
-    t,
-  ]);
-
-  const shuffleOpener = useTVModalOpener({ onPress: handleShuffle });
+  };
 
   // Handle season selection
   const handleSeasonSelect = useCallback(
@@ -396,303 +349,226 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
     showSeasonModal,
   ]);
 
-  // Get play button text
-  const playButtonText = useMemo(() => {
-    if (!nextUnwatchedEpisode) return t("common.play");
-
-    const hasProgress =
-      (nextUnwatchedEpisode.UserData?.PlaybackPositionTicks ?? 0) > 0;
-
-    return [
-      t(hasProgress ? "home.continue" : "common.play"),
-      episodeCode(nextUnwatchedEpisode, ":"),
-    ]
-      .filter(Boolean)
-      .join(" ");
-  }, [nextUnwatchedEpisode, t]);
-
   if (!item) return null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#000000" }}>
-      {/* Full-screen backdrop */}
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-        }}
-      >
-        <ItemImage
-          kind='backdrop'
-          item={item}
-          width={windowWidth}
-          height={windowHeight}
-          style={{ width: "100%", height: "100%" }}
-        />
-        {/* Gradient overlays for readability */}
-        <LinearGradient
-          colors={["transparent", "rgba(0,0,0,0.7)", "rgba(0,0,0,0.95)"]}
-          locations={[0, 0.5, 1]}
+    <TitleStyle accent={titleColor}>
+      <View style={{ flex: 1, backgroundColor: "#000000" }}>
+        {/* Full-screen backdrop */}
+        <View
           style={{
             position: "absolute",
+            top: 0,
             left: 0,
             right: 0,
             bottom: 0,
-            height: "70%",
-          }}
-        />
-        <LinearGradient
-          colors={["rgba(0,0,0,0.8)", "transparent"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.6, y: 0 }}
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: "60%",
-          }}
-        />
-      </View>
-
-      {/* Main content */}
-      <ScrollView
-        ref={mainScrollRef}
-        style={{ flex: 1 }}
-        contentContainerStyle={{
-          paddingTop: insets.top + TOP_PADDING,
-          paddingHorizontal: insets.left + HORIZONTAL_PADDING,
-          paddingBottom: insets.bottom + scaleSize(60),
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Top section - Content + Poster */}
-        <View
-          style={{
-            flexDirection: "row",
-            minHeight: windowHeight * TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
           }}
         >
-          {/* Left side - Content */}
-          <View style={{ flex: 1, justifyContent: "center" }}>
-            <TVSeriesHeader item={item} />
+          <ItemImage
+            kind='backdrop'
+            item={item}
+            width={windowWidth}
+            height={windowHeight}
+            style={{ width: "100%", height: "100%" }}
+          />
+          {/* Gradient overlays for readability */}
+          <LinearGradient
+            colors={["transparent", "rgba(0,0,0,0.7)", "rgba(0,0,0,0.95)"]}
+            locations={[0, 0.5, 1]}
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: "70%",
+            }}
+          />
+          <LinearGradient
+            colors={["rgba(0,0,0,0.8)", "transparent"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0.6, y: 0 }}
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: "60%",
+            }}
+          />
+        </View>
 
-            {/* Action buttons */}
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: scaleSize(16),
-                marginTop: scaleSize(32),
-              }}
-            >
-              <TVButton
-                onPress={handlePlayNextEpisode}
-                hasTVPreferredFocus
-                disabled={isSeasonModalVisible}
-                variant='primary'
-                refSetter={setPlayButtonRef}
-              >
-                <Ionicons
-                  name='play'
-                  size={scaleSize(28)}
-                  color='#000000'
-                  style={{ marginRight: scaleSize(10) }}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontSize: typography.callout,
-                    fontWeight: "bold",
-                    color: "#000000",
-                    maxWidth: ACTION_LABEL_MAX_WIDTH,
-                  }}
-                >
-                  {playButtonText}
-                </Text>
-              </TVButton>
-
-              {seasons.length > 1 && (
-                <TVButton
-                  onPress={handleOpenSeasonModal}
-                  disabled={isSeasonModalVisible}
-                  variant='glass'
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      fontSize: typography.callout,
-                      fontWeight: "bold",
-                      color: "#FFFFFF",
-                      marginRight: scaleSize(10),
-                      maxWidth: ACTION_LABEL_MAX_WIDTH,
-                    }}
-                  >
-                    {selectedSeasonName}
-                  </Text>
-                  <Ionicons
-                    name='chevron-down'
-                    size={scaleSize(28)}
-                    color='#FFFFFF'
-                  />
-                </TVButton>
-              )}
-
-              {allEpisodes.length > 1 && (
-                <TVButton
-                  refSetter={shuffleOpener.ref}
-                  hasTVPreferredFocus={shuffleOpener.hasTVPreferredFocus}
-                  onPress={shuffleOpener.onPress}
-                  disabled={isSeasonModalVisible}
-                  variant='primary'
-                >
-                  <Ionicons
-                    name='shuffle'
-                    size={scaleSize(28)}
-                    color='#000000'
-                    style={{ marginRight: scaleSize(10) }}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      fontSize: typography.callout,
-                      fontWeight: "bold",
-                      color: "#000000",
-                      maxWidth: ACTION_LABEL_MAX_WIDTH,
-                    }}
-                  >
-                    {t("player.shuffle")}
-                  </Text>
-                </TVButton>
-              )}
-
-              {requestMore && (
-                <TVButton
-                  onPress={requestMore}
-                  disabled={isSeasonModalVisible}
-                  variant='primary'
-                >
-                  <SeerrRequestIcon size={scaleSize(28)} color='#000000' />
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      fontSize: typography.callout,
-                      fontWeight: "bold",
-                      color: "#000000",
-                      marginLeft: scaleSize(10),
-                      maxWidth: ACTION_LABEL_MAX_WIDTH,
-                    }}
-                  >
-                    {t("seerr.request_more")}
-                  </Text>
-                </TVButton>
-              )}
-
-              <TVFavoriteButton item={item} disabled={isSeasonModalVisible} />
-            </View>
-          </View>
-
-          {/* Right side - Poster */}
+        {/* Main content */}
+        <ScrollView
+          ref={mainScrollRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: insets.top + TOP_PADDING,
+            paddingHorizontal: insets.left + HORIZONTAL_PADDING,
+            paddingBottom: insets.bottom + scaleSize(60),
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Top section - Content + Poster */}
           <View
             style={{
-              width: windowWidth * TV_DETAIL_POSTER_WIDTH_RATIO,
-              marginLeft: scaleSize(50),
+              flexDirection: "row",
+              minHeight: windowHeight * TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
             }}
           >
+            {/* Left side - Content */}
+            <View style={{ flex: 1, justifyContent: "center" }}>
+              <TVTitleHeader item={item} episodes={allEpisodes} />
+              <TVTitleActions
+                item={item}
+                playing={nextEpisode}
+                episodes={allEpisodes}
+                season={{
+                  name: selectedSeasonName ?? "",
+                  episodes: episodesForSeason,
+                }}
+                disabled={isSeasonModalVisible}
+              >
+                {/* There from the start, and never disabled for want of an
+                  episode: it holds the page's first focus. */}
+                <TVTitleButton
+                  primary
+                  icon='play'
+                  label={
+                    nextEpisode
+                      ? playLabel(t, nextEpisode, { namesEpisode: true })
+                      : t("common.play")
+                  }
+                  hasTVPreferredFocus
+                  disabled={isSeasonModalVisible}
+                  refSetter={setPlayButtonRef}
+                  onPress={handlePlay}
+                />
+              </TVTitleActions>
+            </View>
+
+            {/* Right side - Poster */}
             <View
               style={{
-                aspectRatio: 2 / 3,
-                borderRadius: scaleSize(16),
-                overflow: "hidden",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 10 },
-                shadowOpacity: 0.5,
-                shadowRadius: 20,
+                width: windowWidth * TV_DETAIL_POSTER_WIDTH_RATIO,
+                marginLeft: scaleSize(50),
               }}
             >
-              <ItemImage
-                kind='primary'
-                item={item}
-                width={windowWidth * TV_DETAIL_POSTER_WIDTH_RATIO}
-                height={windowWidth * TV_DETAIL_POSTER_WIDTH_RATIO * 1.5}
-                style={{ width: "100%", height: "100%" }}
-              />
+              <View
+                style={{
+                  aspectRatio: 2 / 3,
+                  borderRadius: scaleSize(16),
+                  overflow: "hidden",
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 10 },
+                  shadowOpacity: 0.5,
+                  shadowRadius: 20,
+                }}
+              >
+                <ItemImage
+                  kind='primary'
+                  item={item}
+                  width={windowWidth * TV_DETAIL_POSTER_WIDTH_RATIO}
+                  height={windowWidth * TV_DETAIL_POSTER_WIDTH_RATIO * 1.5}
+                  style={{ width: "100%", height: "100%" }}
+                />
+              </View>
             </View>
           </View>
-        </View>
 
-        {/* Episodes section */}
-        <View style={{ marginTop: scaleSize(40), overflow: "visible" }}>
-          <Text
-            style={{
-              fontSize: typography.heading,
-              fontWeight: "600",
-              color: "#FFFFFF",
-              marginBottom: scaleSize(24),
-              marginLeft: SCALE_PADDING,
-            }}
-          >
-            {/* A blank line while the seasons are unknown, so the row
-                does not move when the name arrives. */}
-            {selectedSeasonName ?? "\u00a0"}
-          </Text>
+          {/* Episodes section */}
+          <View style={{ marginTop: scaleSize(40), overflow: "visible" }}>
+            {seasons.length > 1 ? (
+              <>
+                {/* The season stands between Play and the episodes, at the
+                  left: the guides lead to it from anywhere in either row. */}
+                <FocusGuide to={seasonButtonRef} />
+                <FocusGuide to={playButtonRef} />
+                <View
+                  style={{ flexDirection: "row", marginBottom: scaleSize(24) }}
+                >
+                  <TVButton
+                    refSetter={setSeasonButtonRef}
+                    onPress={handleOpenSeasonModal}
+                    disabled={isSeasonModalVisible}
+                    variant='glass'
+                  >
+                    <Text
+                      brandRole='heading'
+                      numberOfLines={1}
+                      style={{
+                        fontSize: typography.heading,
+                        fontWeight: "600",
+                        marginRight: scaleSize(10),
+                      }}
+                    >
+                      {selectedSeasonName ?? "\u00a0"}
+                    </Text>
+                    <Ionicons
+                      name='chevron-down'
+                      size={scaleSize(28)}
+                      color='#FFFFFF'
+                    />
+                  </TVButton>
+                </View>
+                <FocusGuide to={firstEpisodeRef} />
+                <FocusGuide to={seasonButtonRef} />
+              </>
+            ) : (
+              <>
+                <Text
+                  brandRole='heading'
+                  style={{
+                    fontSize: typography.heading,
+                    fontWeight: "600",
+                    marginBottom: scaleSize(24),
+                  }}
+                >
+                  {/* A blank line while the seasons are unknown, so the row
+                    does not move when the name arrives. */}
+                  {selectedSeasonName ?? "\u00a0"}
+                </Text>
+                <FocusGuide to={firstEpisodeRef} />
+                <FocusGuide to={playButtonRef} />
+              </>
+            )}
 
-          {/* Bidirectional focus guides - stacked together above the list */}
-          {/* Downward: Play button → first episode */}
-          {firstEpisodeRef && (
-            <TVFocusGuideView
-              destinations={[firstEpisodeRef]}
-              style={{ height: 1, width: "100%" }}
+            <TVEpisodeList
+              episodes={episodesForSeason}
+              disabled={isSeasonModalVisible}
+              onEpisodePress={handleEpisodePress}
+              onEpisodeLongPress={showItemActions}
+              onFocus={handleEpisodeFocus}
+              onBlur={handleEpisodeBlur}
+              scrollViewRef={episodeListRef}
+              firstEpisodeRefSetter={setFirstEpisodeRef}
+              emptyText={
+                episodeRow === "failed"
+                  ? t("item_card.episodes_load_failed")
+                  : t("item_card.no_episodes_for_this_season")
+              }
+              isLoading={episodeRow === "loading"}
+              horizontalPadding={HORIZONTAL_PADDING}
+            />
+          </View>
+
+          {!isOffline && (
+            <TVSimilarItems
+              item={item}
+              disabled={isSeasonModalVisible}
+              horizontalPadding={HORIZONTAL_PADDING}
+              style={{ marginTop: scaleSize(40), overflow: "visible" }}
             />
           )}
-          {/* Upward: episodes → Play button */}
-          {playButtonRef && (
-            <TVFocusGuideView
-              destinations={[playButtonRef]}
-              style={{ height: 1, width: "100%" }}
-            />
-          )}
 
-          <TVEpisodeList
-            episodes={episodesForSeason}
+          {/* Credits lines - creators, directors, writers */}
+          <TVCastCrewText
+            people={item.People}
+            onPersonPress={isOffline ? undefined : handlePersonPress}
             disabled={isSeasonModalVisible}
-            onEpisodePress={handleEpisodePress}
-            onEpisodeLongPress={showItemActions}
-            onFocus={handleEpisodeFocus}
-            onBlur={handleEpisodeBlur}
-            scrollViewRef={episodeListRef}
-            firstEpisodeRefSetter={setFirstEpisodeRef}
-            emptyText={
-              episodeRow === "failed"
-                ? t("item_card.episodes_load_failed")
-                : t("item_card.no_episodes_for_this_season")
-            }
-            isLoading={episodeRow === "loading"}
-            horizontalPadding={HORIZONTAL_PADDING}
+            style={{ marginTop: scaleSize(40) }}
           />
-        </View>
-
-        {/* Credits lines - creators, directors, writers */}
-        <TVCastCrewText
-          people={item.People}
-          onPersonPress={isOffline ? undefined : handlePersonPress}
-          disabled={isSeasonModalVisible}
-          style={{ marginTop: scaleSize(40), marginLeft: SCALE_PADDING }}
-        />
-
-        {!isOffline && (
-          <TVSimilarItems
-            item={item}
-            disabled={isSeasonModalVisible}
-            horizontalPadding={HORIZONTAL_PADDING}
-            titleInset={SCALE_PADDING}
-            style={{ marginTop: scaleSize(40), overflow: "visible" }}
-          />
-        )}
-      </ScrollView>
-    </View>
+        </ScrollView>
+      </View>
+    </TitleStyle>
   );
 };

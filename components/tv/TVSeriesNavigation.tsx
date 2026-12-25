@@ -31,6 +31,7 @@ export const TVSeriesNavigation: React.FC<TVSeriesNavigationProps> = React.memo(
     return (
       <View style={{ marginBottom: sizes.gaps.section }}>
         <Text
+          brandRole='heading'
           style={{
             fontSize: typography.heading,
             fontWeight: "700",

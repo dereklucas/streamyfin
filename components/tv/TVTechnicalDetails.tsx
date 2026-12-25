@@ -25,6 +25,7 @@ export const TVTechnicalDetails: React.FC<TVTechnicalDetailsProps> = React.memo(
     return (
       <View style={{ marginBottom: scaleSize(32) }}>
         <Text
+          brandRole='heading'
           style={{
             fontSize: typography.heading,
             fontWeight: "600",

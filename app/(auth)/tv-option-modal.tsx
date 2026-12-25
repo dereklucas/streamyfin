@@ -142,8 +142,8 @@ export default function TVOptionModal() {
   }
 
   const { title, options } = modalState;
-  const scaledCardWidth = scaleSize(160);
-  const scaledCardHeight = scaleSize(75);
+  const scaledCardWidth = scaleSize(modalState.cardWidth ?? 160);
+  const scaledCardHeight = scaleSize(modalState.cardHeight ?? 75);
   const cardGap = scaleSize(12);
   // Every sheet is the same card strip. Past a few dozen options the plain
   // ScrollView becomes the problem — it mounts a Pressable and a focus

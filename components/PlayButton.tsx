@@ -34,6 +34,7 @@ import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useNativePlayer } from "@/providers/NativePlayerProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
+import { askWhereToStart } from "@/utils/askWhereToStart";
 import { useSettings } from "@/utils/atoms/settings";
 import { toBitrateRequest } from "@/utils/bitrate";
 import { parseReceiverCustomData } from "@/utils/cast/jellyfinReceiver";
@@ -51,7 +52,6 @@ import { playWithCompleteItem } from "@/utils/nativePlayer/playWithCompleteItem"
 import { playLabel } from "@/utils/playLabel";
 import { openRemotePlayer } from "@/utils/remotePlayer/openRemotePlayer";
 import { playOnRemote } from "@/utils/remotePlayer/playOnRemote";
-import { formatDuration } from "@/utils/time";
 import { Text } from "./common/Text";
 import type { SelectedOptions } from "./ItemContent";
 
@@ -462,26 +462,10 @@ export const PlayButton: React.FC<Props> = ({
         return;
       }
       if (progressTicks > 0) {
-        Alert.alert(
-          t("item_card.resume_playback"),
-          t("item_card.resume_playback_description"),
-          [
-            {
-              text: t("common.cancel"),
-              style: "cancel",
-            },
-            {
-              text: t("item_card.play_from_start"),
-              onPress: () => void startPlayback(0, longPress),
-            },
-            {
-              text: t("item_card.continue_from", {
-                time: formatDuration(progressTicks),
-              }),
-              onPress: () => void startPlayback(progressTicks, longPress),
-              isPreferred: true,
-            },
-          ],
+        askWhereToStart(
+          t,
+          progressTicks,
+          (ticks) => void startPlayback(ticks, longPress),
         );
         return;
       }

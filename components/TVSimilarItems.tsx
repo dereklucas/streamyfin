@@ -19,8 +19,6 @@ interface TVSimilarItemsProps extends ViewProps {
   disabled?: boolean;
   /** Horizontal padding of the page, so the row can scroll under it */
   horizontalPadding?: number;
-  /** Left inset of the heading, to line it up with the page's other headings */
-  titleInset?: number;
 }
 
 /**
@@ -38,7 +36,6 @@ export const TVSimilarItems: React.FC<TVSimilarItemsProps> = ({
   item,
   disabled = false,
   horizontalPadding,
-  titleInset = 0,
   ...props
 }) => {
   const typography = useScaledTVTypography();
@@ -69,12 +66,12 @@ export const TVSimilarItems: React.FC<TVSimilarItemsProps> = ({
   return (
     <View {...props}>
       <Text
+        brandRole='heading'
         style={{
           fontSize: typography.heading,
           fontWeight: "600",
           color: "#FFFFFF",
           marginBottom: scaleSize(24),
-          marginLeft: titleInset,
         }}
       >
         {t("item_card.similar_items")}

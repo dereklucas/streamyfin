@@ -102,9 +102,10 @@ describe("SearchLanding", () => {
     await setup(["m1", "m2"]);
 
     expect(await screen.findByText("search.recently_searched")).toBeTruthy();
-    const names = screen
-      .getAllByText(/^(Alien|Heat)$/)
-      .map((node) => node.props.children);
+    // The row stands before its items are in.
+    const names = (await screen.findAllByText(/^(Alien|Heat)$/)).map(
+      (node) => node.props.children,
+    );
     expect(names).toEqual(["Alien", "Heat"]);
   });
 

@@ -128,6 +128,7 @@ export const TVCastCrewText: React.FC<TVCastCrewTextProps> = React.memo(
     return (
       <View style={[{ marginBottom: scaleSize(32) }, style]}>
         <Text
+          brandRole='heading'
           style={{
             fontSize: typography.heading,
             fontWeight: "600",

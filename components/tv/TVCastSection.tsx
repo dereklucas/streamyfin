@@ -42,6 +42,7 @@ export const TVCastSection: React.FC<TVCastSectionProps> = React.memo(
     return (
       <View style={{ marginBottom: 40 }}>
         <Text
+          brandRole='heading'
           style={{
             fontSize: typography.heading,
             fontWeight: "600",

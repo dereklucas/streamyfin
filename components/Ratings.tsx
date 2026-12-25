@@ -3,8 +3,9 @@ import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useMemo } from "react";
-import { View, type ViewProps } from "react-native";
+import { Platform, View, type ViewProps } from "react-native";
 import { useSeerr } from "@/hooks/useSeerr";
+import { scaleSize } from "@/utils/scaleSize";
 import type {
   MovieDetails,
   MovieResult,
@@ -21,6 +22,8 @@ interface Props extends ViewProps {
 
 export const Ratings: React.FC<Props> = ({ item, className, ...props }) => {
   if (!item) return null;
+  // A TV's badges are set in its larger type.
+  const iconSize = Platform.isTV ? scaleSize(22) : 14;
   return (
     // The caller's className is appended, not spread over the top: spreading
     // props last replaces this one outright, which cost the row its layout and
@@ -36,7 +39,7 @@ export const Ratings: React.FC<Props> = ({ item, className, ...props }) => {
         <Badge
           text={item.CommunityRating.toFixed(1)}
           variant='gray'
-          iconLeft={<Ionicons name='star' size={14} color='gold' />}
+          iconLeft={<Ionicons name='star' size={iconSize} color='gold' />}
         />
       )}
       {item.CriticRating && (
@@ -51,8 +54,8 @@ export const Ratings: React.FC<Props> = ({ item, className, ...props }) => {
                   : require("@/assets/images/rt_fresh.svg")
               }
               style={{
-                width: 14,
-                height: 14,
+                width: iconSize,
+                height: iconSize,
               }}
             />
           }

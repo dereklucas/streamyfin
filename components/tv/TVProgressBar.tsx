@@ -28,7 +28,7 @@ export const TVProgressBar: React.FC<TVProgressBarProps> = React.memo(
     const scaledHeight = scaleSize(height);
 
     return (
-      <View style={{ maxWidth: scaledMaxWidth, marginBottom: scaleSize(24) }}>
+      <View style={{ maxWidth: scaledMaxWidth }}>
         <View
           style={{
             height: scaledHeight,

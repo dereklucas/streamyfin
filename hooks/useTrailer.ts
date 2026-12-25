@@ -3,10 +3,24 @@ import { getLibraryApi } from "@jellyfin/sdk/lib/utils/api";
 import { useAtomValue } from "jotai";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import { usePlayItem } from "@/hooks/usePlayItem";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { writeErrorLog } from "@/utils/log";
+
+/**
+ * An Apple TV has no browser for a YouTube link, only YouTube's app, which
+ * answers to its own scheme. Without the app this fails, and the caller says so.
+ */
+const openLink = (link: string) => {
+  const video =
+    Platform.isTV && Platform.OS === "ios"
+      ? /(?:youtu\.be\/|[?&]v=)([\w-]+)/.exec(link)?.[1]
+      : undefined;
+  return Linking.openURL(
+    video ? `youtube://www.youtube.com/watch?v=${video}` : link,
+  );
+};
 
 /**
  * Plays a title's trailer: its own from the library, in the app's player, or
@@ -41,7 +55,7 @@ export const useTrailer = (
     }
     try {
       if (!link) throw new Error("No trailer link");
-      await Linking.openURL(link);
+      await openLink(link);
     } catch (error) {
       writeErrorLog("The trailer could not be opened", error);
       Alert.alert(t("common.no_trailer_available"));

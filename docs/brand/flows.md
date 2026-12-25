@@ -35,17 +35,25 @@ Jellyfin's suggestions; genres; what is popular, from Seerr, each title marked
 Play or Request.
 
 **One page to decide on**, the same for a title the library lacks, where
-Request takes Play's place. In order: logo, year, length and genre; ratings and
-awards; Play or Request; Trailer and Watchlist; overview; a Letterboxd link;
-similar titles; cast; file details.
+Request takes Play's place. In order: logo; age rating and scores; year, length
+and genre; Play or Request; Trailer and Watchlist; overview; seasons and
+episodes for a show; similar titles; cast; file details. Seerr has no logo and
+no awards, so a title the library lacks shows its name in Fredoka and no award.
+The sizes stay the app's own: a film keeps its tall artwork on a phone, a tablet
+keeps the header of `utils/tabletLayout.ts`, and on TV focus stays white, so the
+title's color only marks progress there.
+
+**One search.** The library's results come first, then a "Not in your library"
+row from Seerr without the titles already owned. When nothing is owned that row
+is the result, in place of "No results". Without Seerr, search stays as it is.
 
 **Trailers** open in a browser sheet over the app (`expo-web-browser`, already
 a dependency) from `RemoteTrailers`; a local trailer (`LocalTrailerCount`,
 `getLocalTrailers`) plays in the app's player.
 
-**Letterboxd** has no API for this: its [API page](https://letterboxd.com/api-beta/)
+**Letterboxd** is left out. It has no API for this: its [API page](https://letterboxd.com/api-beta/)
 excludes recommendation, private and personal projects. The app does not scrape
-it either. What is left: a link by TMDB id (`letterboxd.com/tmdb/<id>`, which is
+it either. What would be left: a link by TMDB id (`letterboxd.com/tmdb/<id>`, which is
 undocumented and misses some films), and server plugins that bring a watchlist
 in as a Jellyfin playlist and the diary in as watched films.
 

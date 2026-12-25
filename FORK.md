@@ -25,9 +25,10 @@ Still "Streamyfin", on purpose:
 - **Android**: not shipped from here. Its package ID, a few notification titles
   and the store links are upstream's.
 
-Still to change, once there is a Cosmo icon: `assets/images/icon*`,
-`notification.png`, the splash, and the badge and App Store link sent to the
-server in `providers/WebSocketProvider.tsx`.
+The logo's sources are in `docs/brand/`, and the design decisions, the screen
+inventory and the order of the redesign in `docs/brand/design.md`. Still to
+change: the badge and App Store link sent to the server in
+`providers/WebSocketProvider.tsx`, which need a public image URL.
 
 The code is MPL-2.0: keep `LICENSE.txt` and the notices, and anyone given a
 build must be able to get its source (this public repository).

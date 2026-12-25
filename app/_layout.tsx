@@ -100,6 +100,9 @@ const isAndroidTV = Platform.isTV && Platform.OS === "android";
 const TVLaunchCover = isAndroidTV
   ? require("@/components/tv/TVLaunchCover").TVLaunchCover
   : null;
+const LaunchCover = Platform.isTV
+  ? null
+  : require("@/components/launch/LaunchCover").LaunchCover;
 
 // @expo/react-native-action-sheet supplies a no-op context on TV.
 // Keep BottomSheetModalProvider on every platform. Shared music routes
@@ -146,10 +149,11 @@ if (Notifications) {
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
 
-// Set the animation options. This is optional.
+// On a phone LaunchCover takes over from the same picture, so a fade would
+// show it twice.
 SplashScreen.setOptions({
   duration: 500,
-  fade: true,
+  fade: Platform.isTV,
 });
 
 // Cap expo-image's in-memory cache. Default is unbounded (maxMemoryCost=0),
@@ -254,6 +258,7 @@ function RootLayout() {
           </I18nextProvider>
         </MaybeActionSheetProvider>
         {TVLaunchCover && <TVLaunchCover />}
+        {LaunchCover && <LaunchCover />}
       </JotaiProvider>
     </GestureHandlerRootView>
   );

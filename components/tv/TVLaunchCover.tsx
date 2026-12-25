@@ -5,7 +5,7 @@ import {
   TV_LAUNCH_BACKGROUND_COLOR,
   TV_LAUNCH_LOGO_SIZE_DP,
 } from "@/constants/TVLaunch";
-import { tvLaunchReadyAtom } from "@/utils/atoms/launch";
+import { launchReadyAtom } from "@/utils/atoms/launch";
 
 // Module-scope require so EAS archives and Metro always bundle the asset.
 const TV_LAUNCH_LOGO = require("@/assets/images/tv-launch-logo.png");
@@ -17,7 +17,7 @@ const TV_LAUNCH_LOGO = require("@/assets/images/tv-launch-logo.png");
  * once `withAndroidTVLaunchBackground` removes expo-splash-screen's pre-draw gate.
  */
 export function TVLaunchCover() {
-  const ready = useAtomValue(tvLaunchReadyAtom);
+  const ready = useAtomValue(launchReadyAtom);
 
   if (!Platform.isTV || Platform.OS !== "android" || ready) {
     return null;

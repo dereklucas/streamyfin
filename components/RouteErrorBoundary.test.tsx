@@ -3,7 +3,7 @@ import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import * as SplashScreen from "expo-splash-screen";
 import { useState } from "react";
 import { Text } from "react-native";
-import { tvLaunchReadyAtom } from "@/utils/atoms/launch";
+import { launchReadyAtom } from "@/utils/atoms/launch";
 import { store } from "@/utils/store";
 
 const mockCaptureException = jest.fn();
@@ -110,12 +110,12 @@ test("renders the crashed screen again on retry and leaves the rest as it was", 
 // SplashScreen.hideAsync(), leaving expo-splash-screen's pre-draw gate closed
 // forever (a frozen launcher on API 34+ Android TV).
 test("releases the splash screen when a crash mounts the error boundary", async () => {
-  store.set(tvLaunchReadyAtom, false);
+  store.set(launchReadyAtom, false);
   const hideSplash = jest.mocked(SplashScreen.hideAsync);
   hideSplash.mockRejectedValueOnce(new Error("already hidden"));
 
   await renderTabs();
 
   expect(hideSplash).toHaveBeenCalledTimes(1);
-  expect(store.get(tvLaunchReadyAtom)).toBe(true);
+  expect(store.get(launchReadyAtom)).toBe(true);
 });

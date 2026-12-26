@@ -163,6 +163,8 @@ jobs:
   # tries again. Its caller sees that as a failure, not as "cancelled", so what
   # tells the two apart is whether a runner ever started the job. A run
   # cancelled by a newer push stops here (cancelled()).
+  # Twelve tries, about three hours: over Christmas 2026 about one try in nine got
+  # a Mac.
   build:
     name: Build
     needs: decide
@@ -185,6 +187,87 @@ jobs:
     name: Build (second retry)
     needs: [decide, build-retry]
     if: ${{ !cancelled() && needs.build-retry.result != 'success' && needs.build-retry.result != 'skipped' && needs.build-retry.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-3:
+    name: Build (retry 3)
+    needs: [decide, build-retry-2]
+    if: ${{ !cancelled() && needs.build-retry-2.result != 'success' && needs.build-retry-2.result != 'skipped' && needs.build-retry-2.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-4:
+    name: Build (retry 4)
+    needs: [decide, build-retry-3]
+    if: ${{ !cancelled() && needs.build-retry-3.result != 'success' && needs.build-retry-3.result != 'skipped' && needs.build-retry-3.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-5:
+    name: Build (retry 5)
+    needs: [decide, build-retry-4]
+    if: ${{ !cancelled() && needs.build-retry-4.result != 'success' && needs.build-retry-4.result != 'skipped' && needs.build-retry-4.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-6:
+    name: Build (retry 6)
+    needs: [decide, build-retry-5]
+    if: ${{ !cancelled() && needs.build-retry-5.result != 'success' && needs.build-retry-5.result != 'skipped' && needs.build-retry-5.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-7:
+    name: Build (retry 7)
+    needs: [decide, build-retry-6]
+    if: ${{ !cancelled() && needs.build-retry-6.result != 'success' && needs.build-retry-6.result != 'skipped' && needs.build-retry-6.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-8:
+    name: Build (retry 8)
+    needs: [decide, build-retry-7]
+    if: ${{ !cancelled() && needs.build-retry-7.result != 'success' && needs.build-retry-7.result != 'skipped' && needs.build-retry-7.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-9:
+    name: Build (retry 9)
+    needs: [decide, build-retry-8]
+    if: ${{ !cancelled() && needs.build-retry-8.result != 'success' && needs.build-retry-8.result != 'skipped' && needs.build-retry-8.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-10:
+    name: Build (retry 10)
+    needs: [decide, build-retry-9]
+    if: ${{ !cancelled() && needs.build-retry-9.result != 'success' && needs.build-retry-9.result != 'skipped' && needs.build-retry-9.outputs.started != 'true' }}
+    uses: ./.github/workflows/fork-ios-build.yml
+    with:
+      fingerprint: ${{ needs.decide.outputs.fingerprint }}
+    secrets: inherit
+
+  build-retry-11:
+    name: Build (retry 11)
+    needs: [decide, build-retry-10]
+    if: ${{ !cancelled() && needs.build-retry-10.result != 'success' && needs.build-retry-10.result != 'skipped' && needs.build-retry-10.outputs.started != 'true' }}
     uses: ./.github/workflows/fork-ios-build.yml
     with:
       fingerprint: ${{ needs.decide.outputs.fingerprint }}
